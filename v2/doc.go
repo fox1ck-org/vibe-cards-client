@@ -13,7 +13,8 @@
 //   - A SERVICE presents a card with a single-use ticket: IssueGrant, then
 //     Redeem at once (CardDetails does both). A 3DS code is WaitThreeDS.
 //   - Share gives a person VIEW or USE of a card, of a label, or of all of
-//     an owner's cards.
+//     an owner's cards; ISSUE (all of a person's cards, to a person) also
+//     lets that assistant issue new cards in the owner's name.
 //
 // Refusals are *Error values carrying the server's google.rpc.ErrorInfo
 // reason. Branch with errors.Is against the Err* reasons (ErrHeldByOther,
