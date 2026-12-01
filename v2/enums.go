@@ -155,9 +155,13 @@ const (
 	RightView Right = 1
 	// RightUse: VIEW plus take it, pause it and receive its 3DS codes.
 	RightUse Right = 2
+	// RightIssue: USE plus issue new cards in the owner's name — the
+	// assistant's right. Only on a share of all of a person's cards with a
+	// person; each card issued with it is the owner's.
+	RightIssue Right = 3
 )
 
-var rightNames = map[string]int32{"RIGHT_UNSPECIFIED": 0, "RIGHT_VIEW": 1, "RIGHT_USE": 2}
+var rightNames = map[string]int32{"RIGHT_UNSPECIFIED": 0, "RIGHT_VIEW": 1, "RIGHT_USE": 2, "RIGHT_ISSUE": 3}
 
 func (r Right) String() string               { return enumName(int32(r), rightNames) }
 func (r Right) MarshalJSON() ([]byte, error) { return encodeEnum(int32(r)) }
