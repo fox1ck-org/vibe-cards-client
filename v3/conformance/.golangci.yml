@@ -1,0 +1,9 @@
+version: "2"
+linters:
+  exclusions:
+    rules:
+      # The conformance test proves a v3 client reads a server that still
+      # fills the deprecated CardPlace.reason (until vibe-cards reserves it).
+      - path: conformance_test\.go
+        linters: [staticcheck]
+        text: "SA1019"

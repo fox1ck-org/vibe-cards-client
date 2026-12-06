@@ -1,0 +1,527 @@
+syntax = "proto3";
+
+package cards.v2;
+
+import "buf/validate/validate.proto";
+import "cards/v2/common.proto";
+import "google/protobuf/timestamp.proto";
+import "vibe/api/v1/api.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
+
+// TreasuryService is the platform operator's side of the money of PLATFORM
+// organisations (docs/specs/money-ledger.md, К5.3): the wallet that holds it
+// and the corrections of a balance. Only an administrator of the platform's
+// own organisation calls it, always naming the organisation — by id, or by
+// the deposit code its customer wrote in the transfer; vibe-finance's service
+// key (treasury:read) reads ListCustomers, GetOrgAccount and
+// ListTreasuryReconciliations, nothing else. A customer never reaches it and
+// never sees what is recorded here beyond its own statement.
+service TreasuryService {
+  option (vibe.api.v1.service) = {visibility: VISIBILITY_INTERNAL};
+  // RecordDeposit credits a transfer that arrived in the wallet. The same
+  // transfer (wallet + external_ref) again changes nothing; recorded for
+  // another organisation it is refused (already_exists).
+  rpc RecordDeposit(RecordTransferRequest) returns (RecordTransferResponse);
+  // RecordWithdrawal debits a transfer paid out of the wallet to the
+  // organisation; its available balance must cover it
+  // (failed_precondition insufficient_balance).
+  rpc RecordWithdrawal(RecordTransferRequest) returns (RecordTransferResponse);
+  // AdjustBalance corrects a balance: a positive amount credits, a negative
+  // one debits. The note is what the customer reads on the statement.
+  rpc AdjustBalance(AdjustBalanceRequest) returns (AdjustBalanceResponse);
+  // GetOrgAccount is one organisation's balance and its wallet's record.
+  rpc GetOrgAccount(GetOrgAccountRequest) returns (GetOrgAccountResponse);
+
+  // ListPlatformAccounts is the platform's own issuer accounts: where
+  // PLATFORM organisations' cards are issued (К5.7), and the history of
+  // their resale flags.
+  rpc ListPlatformAccounts(ListPlatformAccountsRequest) returns (ListPlatformAccountsResponse);
+  // SetIssuerResale marks a platform issuer account resale-forbidden (never
+  // used for a PLATFORM organisation's card; `reason` required) or resold
+  // again. Every change is kept with who made it.
+  rpc SetIssuerResale(SetIssuerResaleRequest) returns (SetIssuerResaleResponse);
+  // SetNewCardIssuer chooses the platform issuer account a PLATFORM
+  // organisation's NEW cards go on, from `effective_from` (now when unset);
+  // cards issued before stay on their issuer until closed. A
+  // resale-forbidden account is refused (failed_precondition); one expected
+  // to lose money at the organisation's prices is accepted and its
+  // expectation answered (`negative`). The choice keeps who chose and the
+  // expected CM1.
+  rpc SetNewCardIssuer(SetNewCardIssuerRequest) returns (SetNewCardIssuerResponse);
+  // RecordPlatformCost records a cost of ours for one organisation that no
+  // adapter reports (a network fee, an issuer's invoice line): once per
+  // request id. Never the organisation's money.
+  rpc RecordPlatformCost(RecordPlatformCostRequest) returns (RecordPlatformCostResponse);
+  // RecordIssuerTopUp records a top-up of a platform issuer account for one
+  // organisation — our own, from the treasury (money law Г63): what was
+  // sent, what the issuer credited (it keeps the rest as its fee at once),
+  // the transfer's hash. Once per request id and per hash; the money facts
+  // cards · adjust · issuer.prepay and vendor.cost · issuer.topup go with it.
+  rpc RecordIssuerTopUp(RecordIssuerTopUpRequest) returns (RecordIssuerTopUpResponse);
+  // ListIssuerTopUps is one organisation's issuer top-ups over a period.
+  rpc ListIssuerTopUps(ListIssuerTopUpsRequest) returns (ListIssuerTopUpsResponse);
+  // GetCustomerEconomics is one organisation's economics over a period: its
+  // revenue by stream, our costs by line, CM1, and what each platform
+  // issuer account is expected to earn at its prices.
+  rpc GetCustomerEconomics(GetCustomerEconomicsRequest) returns (GetCustomerEconomicsResponse);
+  // SetCustomerTerms sets a PLATFORM organisation's terms: whether it is
+  // open (it writes here and the platform's sweeps run for it), the fee on
+  // its top-ups and its other prices. A top-up already opened keeps the fee
+  // it was shown; an operation keeps the fee it was priced at.
+  rpc SetCustomerTerms(SetCustomerTermsRequest) returns (SetCustomerTermsResponse);
+  // ListCustomers is every customer the operator has set terms for or that
+  // asked to be opened, the latest changed first: the operator's «Клиенты
+  // платформы».
+  rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse);
+  // ListTreasuryReconciliations is the latest daily reconciliation of each
+  // platform issuer account (К5.4): customers' own accounts at the issuer
+  // against the ledger, and the platform's money there against its target.
+  rpc ListTreasuryReconciliations(ListTreasuryReconciliationsRequest) returns (ListTreasuryReconciliationsResponse);
+}
+
+// OrgRef names the organisation an operator acts on.
+message OrgRef {
+  oneof ref {
+    option (buf.validate.oneof).required = true;
+    string org_id = 1;
+    // The code the customer wrote in the transfer (GetDepositCode).
+    string deposit_code = 2;
+  }
+}
+
+message RecordTransferRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  Money amount = 2 [(buf.validate.field).required = true];
+  // The transfer's own reference at the bank or on the chain (a payment id,
+  // a tx hash): one transfer is recorded once.
+  string external_ref = 3 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  // The operator's note; the customer never reads it.
+  string note = 4 [(buf.validate.field).string.max_len = 500];
+  // When the money arrived or left; now when unset.
+  google.protobuf.Timestamp received_at = 5;
+  // What moving it cost us (a chain's or a bank's fee): our cost, never
+  // the organisation's money. Unset = nothing.
+  Money network_cost = 6;
+  // Who charged it ("tron", a bank's name).
+  string network_vendor = 7 [(buf.validate.field).string.max_len = 100];
+}
+
+message RecordTransferResponse {
+  WalletMovement movement = 1;
+  OrgBalance balance = 2;
+  // The transfer was recorded before: nothing changed.
+  bool replay = 3;
+}
+
+message AdjustBalanceRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  // Signed: positive credits, negative debits.
+  Money amount = 2 [(buf.validate.field).required = true];
+  string request_id = 3 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  // The customer reads it on the statement («Корректировка баланса» when
+  // empty): never name an issuer or a wallet partner here.
+  string note = 4 [(buf.validate.field).string.max_len = 200];
+}
+
+message AdjustBalanceResponse {
+  OrgBalance balance = 1;
+}
+
+message GetOrgAccountRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  PageRequest page = 2;
+}
+
+message GetOrgAccountResponse {
+  string org_id = 1;
+  OrgBalance balance = 2;
+  repeated WalletMovement movements = 3;
+  PageResponse page = 4;
+  CustomerTerms terms = 5;
+  // The platform accounts its cards are issued on, default first. Empty =
+  // its first card binds it to the platform's default account.
+  repeated PlatformAccount issuing = 6;
+}
+
+// CustomerTerms is a PLATFORM organisation's terms with the platform.
+message CustomerTerms {
+  // The organisation writes here and the platform's sweeps run for it.
+  bool open = 1;
+  DepositFee deposit_fee = 2;
+  Principal updated_by = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  // The name the operator's screen last saw; "" = unknown.
+  string org_name = 5;
+  // When the customer's administrator asked to be opened
+  // (IssuingService.RequestOpening); unset = never asked.
+  google.protobuf.Timestamp opening_requested_at = 6;
+  // The language the organisation's letters are written in: "ru", "uk" or
+  // "en".
+  string language = 7;
+  // Its prices beside the deposit fee.
+  CustomerPrices prices = 8;
+  // What the customer answered when it asked to be opened; unset = it never
+  // asked (or asked before the questionnaire existed).
+  OpeningQuestionnaire opening_questionnaire = 9;
+}
+
+message SetCustomerTermsRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  bool open = 2;
+  // Unset = no fee.
+  DepositFee deposit_fee = 3;
+  // The organisation's name as console shows it, kept for the operator's
+  // list; empty keeps the one known.
+  string org_name = 4 [(buf.validate.field).string.max_len = 200];
+  // The language of the organisation's letters, "ru", "uk" or "en"; empty
+  // keeps the one known (ru for a new customer).
+  string language = 5 [(buf.validate.field).string = {in: ["", "ru", "uk", "en"]}];
+  // Its prices beside the deposit fee; unset = all zero.
+  CustomerPrices prices = 6;
+}
+
+message ListCustomersRequest {}
+
+message ListCustomersResponse {
+  repeated Customer customers = 1;
+}
+
+// Customer is one PLATFORM customer the operator has set terms for, or
+// that asked to be opened.
+message Customer {
+  string org_id = 1;
+  CustomerTerms terms = 2;
+}
+
+message SetCustomerTermsResponse {
+  CustomerTerms terms = 1;
+}
+
+// OrgBalance is an organisation's balance with the platform.
+message OrgBalance {
+  Money balance = 1;
+  Money available = 2;
+  Money on_cards = 3;
+}
+
+// WalletMovement is one transfer into or out of the wallet.
+message WalletMovement {
+  enum Direction {
+    DIRECTION_UNSPECIFIED = 0;
+    DIRECTION_IN = 1;
+    DIRECTION_OUT = 2;
+  }
+  string id = 1;
+  string org_id = 2;
+  // The wallet adapter: "manual" (an operator).
+  string wallet = 3;
+  Direction direction = 4;
+  string external_ref = 5;
+  Money amount = 6;
+  string note = 7;
+  Principal recorded_by = 8;
+  google.protobuf.Timestamp received_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ListPlatformAccountsRequest {}
+
+message ListPlatformAccountsResponse {
+  repeated PlatformAccount accounts = 1;
+  // Changes of the resale flags, latest first.
+  repeated ResaleChange resale_changes = 2;
+}
+
+// ResaleChange is one change of a platform account's resale flag.
+message ResaleChange {
+  string id = 1;
+  string issuer_account_id = 2;
+  bool forbidden = 3;
+  string reason = 4;
+  Principal set_by = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message SetIssuerResaleRequest {
+  string issuer_account_id = 1 [(buf.validate.field).string.uuid = true];
+  bool forbidden = 2;
+  // Why it is not resold; required when forbidden.
+  string reason = 3 [(buf.validate.field).string.max_len = 500];
+}
+
+message SetIssuerResaleResponse {
+  PlatformAccount account = 1;
+  // False when the flag and the reason were already so.
+  bool changed = 2;
+}
+
+// PlatformAccount is one of the platform's issuer accounts. Operator-only:
+// a customer never sees an issuer.
+message PlatformAccount {
+  string id = 1;
+  // The issuer adapter's kind (a registry string).
+  string kind = 2;
+  string name = 3;
+  // The platform's default account.
+  bool default = 4;
+  // Never used for a PLATFORM organisation's card, and why.
+  bool resale_forbidden = 5;
+  string resale_reason = 6;
+}
+
+message SetNewCardIssuerRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  string issuer_account_id = 2 [(buf.validate.field).string.uuid = true];
+  // From when new cards go on it; now when unset.
+  google.protobuf.Timestamp effective_from = 3;
+  reserved 4;
+  reserved "override_reason";
+}
+
+message SetNewCardIssuerResponse {
+  IssuerChoice choice = 1;
+  // What the account is expected to earn at the organisation's prices.
+  IssuerExpectation expectation = 2;
+}
+
+// IssuerChoice is one choice of where an organisation's new cards go.
+message IssuerChoice {
+  string id = 1;
+  PlatformAccount account = 2;
+  google.protobuf.Timestamp effective_from = 3;
+  reserved 4;
+  reserved "override_reason";
+  // The expected CM1 when chosen; unset = a cost was not known.
+  Money expected_cm1 = 5;
+  Principal set_by = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+// IssuerExpectation is what one platform issuer account is expected to earn
+// on the reference unit — one issued card and a top-up of `reference_topup`
+// — at an organisation's prices. Where the issuer prices per BIN, the
+// dearest BIN counts.
+message IssuerExpectation {
+  PlatformAccount account = 1;
+  // One line per kind: "topup" (deposit fee vs what the issuer takes on
+  // money put into it), "card" (card price vs issue price), "monthly"
+  // (shown, not guarded: its monthly price per card).
+  repeated ExpectationLine lines = 2;
+  // The guarded lines' known margins summed.
+  Money cm1 = 3;
+  // Every guarded line's cost is known.
+  bool known = 4;
+  reserved 5;
+  reserved "selectable";
+  Money reference_topup = 6;
+  // Marked resale-forbidden: never used for this organisation's cards.
+  bool resale_forbidden = 7;
+  string resale_reason = 8;
+  // A guarded line with a known cost loses money — a warning (cards issue
+  // there all the same, each recorded), never a refusal.
+  bool negative = 9;
+}
+
+message ExpectationLine {
+  string line = 1;
+  Money revenue = 2;
+  // Unset = the issuer's price is not known («цена не указана»).
+  Money cost = 3;
+  // revenue − cost; unset when the cost is not known.
+  Money margin = 4;
+  // Whether it counts in `cm1` and `negative`.
+  bool guarded = 5;
+}
+
+message RecordPlatformCostRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  string request_id = 2 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  // issuer.issue | issuer.topup | issuer.monthly | issuer.txn |
+  // issuer.decline | issuer.fx | network.
+  string line = 3 [(buf.validate.field).string = {in: ["issuer.issue", "issuer.topup", "issuer.monthly", "issuer.txn", "issuer.decline", "issuer.fx", "network"]}];
+  // Signed: a refund from a vendor is negative.
+  Money amount = 4 [(buf.validate.field).required = true];
+  // The platform issuer account that charged it; empty for a network cost.
+  string issuer_account_id = 5 [(buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).string.uuid = true];
+  // Who charged it, as a registry string ("tron", an issuer kind).
+  string vendor = 6 [(buf.validate.field).string.max_len = 100];
+  // Our own reference of what caused it (wallet:<id>, float:<id>).
+  string ref = 7 [(buf.validate.field).string.max_len = 200];
+  string note = 8 [(buf.validate.field).string.max_len = 500];
+  // When it was charged; now when unset.
+  google.protobuf.Timestamp occurred_at = 9;
+}
+
+message RecordPlatformCostResponse {
+  PlatformCost cost = 1;
+  // Recorded before: nothing changed.
+  bool replay = 2;
+}
+
+// PlatformCost is one charge of a vendor to us for one organisation's
+// activity — the line of a money fact `vendor.cost` / `payment.cost`.
+message PlatformCost {
+  string id = 1;
+  string line = 2;
+  string issuer_account_id = 3;
+  string vendor = 4;
+  string card_id = 5;
+  Money amount = 6;
+  // terms | provider | operator.
+  string source = 7;
+  string ref = 8;
+  string note = 9;
+  google.protobuf.Timestamp occurred_at = 10;
+}
+
+message RecordIssuerTopUpRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  string request_id = 2 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  // The platform issuer account topped up.
+  string issuer_account_id = 3 [(buf.validate.field).string.uuid = true];
+  // What the treasury sent, and what the issuer credited (≤ sent); the
+  // difference is the issuer's fee. One currency.
+  Money sent = 4 [(buf.validate.field).required = true];
+  Money credited = 5 [(buf.validate.field).required = true];
+  // The transfer's hash or the statement line (law Ф4).
+  string proof = 6 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  string note = 7 [(buf.validate.field).string.max_len = 500];
+  // When the issuer credited it; now when unset.
+  google.protobuf.Timestamp occurred_at = 8;
+}
+
+message RecordIssuerTopUpResponse {
+  IssuerTopUp top_up = 1;
+  // Recorded before: nothing changed.
+  bool replay = 2;
+}
+
+message ListIssuerTopUpsRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  // [from, to); the current month (UTC) when unset.
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+}
+
+message ListIssuerTopUpsResponse {
+  repeated IssuerTopUp top_ups = 1;
+}
+
+// IssuerTopUp is one top-up of an issuer account: sent − credited = fee.
+message IssuerTopUp {
+  string id = 1;
+  string issuer_account_id = 2;
+  // The issuer kind (brocard, adhunt).
+  string vendor = 3;
+  Money sent = 4;
+  Money credited = 5;
+  Money fee = 6;
+  string proof = 7;
+  // operator | provider.
+  string source = 8;
+  string note = 9;
+  string actor_name = 10;
+  google.protobuf.Timestamp occurred_at = 11;
+}
+
+message GetCustomerEconomicsRequest {
+  OrgRef org = 1 [(buf.validate.field).required = true];
+  // [from, to); the current month (UTC) when unset.
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+}
+
+message GetCustomerEconomicsResponse {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  // What the organisation paid us, by stream: topup_fee, card_fee, txn_fee,
+  // fx_markup, withdraw_fee, monthly_minimum, and issuer_fee (the issuer's
+  // fees it paid at cost).
+  repeated RevenueLine revenue = 3;
+  // What vendors charged us for it, by line and vendor.
+  repeated CostLine costs = 4;
+  Money revenue_total = 5;
+  Money cost_total = 6;
+  // revenue_total − cost_total.
+  Money cm1 = 7;
+  // Cards issued in the period per issuer account, and how many have their
+  // issue cost recorded (the rest: the issuer's price is not known).
+  repeated IssuedCards issued = 8;
+  // What every platform issuer account is expected to earn at its prices.
+  repeated IssuerExpectation expectations = 9;
+  // The choice in force (unset: none — new cards follow the default) and
+  // the history, latest first (a future one included).
+  IssuerChoice choice = 10;
+  repeated IssuerChoice history = 11;
+  // Where its next card goes (never a resale-forbidden account), and the
+  // expectation there (negative = the operator's warning).
+  PlatformAccount new_cards_on = 12;
+  reserved 13;
+  reserved "new_cards_blocked";
+  IssuerExpectation new_cards_expectation = 14;
+  // Cards of the period issued on an account expected to lose money, per
+  // account, with the expected CM1 summed as recorded at each issue.
+  repeated CM1Warning warnings = 15;
+}
+
+message CM1Warning {
+  PlatformAccount account = 1;
+  int32 cards = 2;
+  Money expected_cm1 = 3;
+}
+
+message RevenueLine {
+  string line = 1;
+  Money amount = 2;
+  int32 count = 3;
+}
+
+message CostLine {
+  string line = 1;
+  PlatformAccount account = 2;
+  string vendor = 3;
+  Money amount = 4;
+  int32 count = 5;
+}
+
+message IssuedCards {
+  PlatformAccount account = 1;
+  int32 cards = 2;
+  int32 priced = 3;
+}
+
+message ListTreasuryReconciliationsRequest {}
+
+message ListTreasuryReconciliationsResponse {
+  repeated TreasuryReconciliation reconciliations = 1;
+}
+
+// TreasuryReconciliation is one platform issuer account in one daily run.
+// Operator-only: a customer never sees an issuer.
+message TreasuryReconciliation {
+  PlatformAccount account = 1;
+  string run_id = 2;
+  // What the ledger holds on PLATFORM cards drawn on customers' own
+  // accounts at this issuer account.
+  Money ledger = 3;
+  // What those accounts hold at the issuer.
+  Money issuer = 4;
+  // issuer - ledger.
+  Money diff = 5;
+  // The platform's own money on the account less what PLATFORM cards drawn
+  // straight on it hold: what can still fund new reservations.
+  Money free = 6;
+  // The average spend per day over spend_days.
+  Money spend_daily = 7;
+  int32 spend_days = 8;
+  // spend_days of spend plus the buffer.
+  Money target = 9;
+  // free / spend_daily; unset when nothing was spent.
+  Decimal days_left = 10;
+  // What could not be read ("" = everything was).
+  string error = 11;
+  // The hub events this run raised: "float_low", "mismatch".
+  repeated string alerts = 12;
+  google.protobuf.Timestamp at = 13;
+}

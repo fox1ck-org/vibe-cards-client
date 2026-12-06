@@ -27,13 +27,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: v2/conformance/go.mod
-          cache-dependency-path: v2/conformance/go.sum
+          go-version-file: v3/conformance/go.mod
+          cache-dependency-path: v3/conformance/go.sum
       - name: Check client
-        working-directory: v2
+        working-directory: v3
         run: |
           go vet ./...
           go test ./...
       - name: Check wire conformance
-        working-directory: v2/conformance
+        working-directory: v3/conformance
         run: go test ./...

@@ -1,0 +1,1067 @@
+syntax = "proto3";
+
+package cards.v2;
+
+import "buf/validate/validate.proto";
+import "cards/v2/common.proto";
+import "cards/v2/topup.proto";
+import "google/protobuf/timestamp.proto";
+import "vibe/api/v1/api.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
+
+// CardService is the card itself: issue it, read it, change it, stop it.
+//
+// Who sees a card is ONE condition, the same in every method: the caller is
+// an admin or a viewer of the organisation, or owns the card, or holds it now,
+// or it was shared with them (that card, a label it carries, or all of its
+// owner's cards). Nothing else widens it.
+//
+// What the issuer cannot do is never offered: Card.capabilities lists what
+// the card's issuer can do, and a method that needs a missing one answers
+// ERROR_REASON_ISSUER_UNSUPPORTED.
+service CardService {
+  option (vibe.api.v1.service) = {
+    visibility: VISIBILITY_PUBLIC
+    stability: STABILITY_BETA
+  };
+  // Issue buys `count` new cards. The intention is written down BEFORE the
+  // issuer is called, keyed by `request_id`, and the call runs to its end even
+  // if the caller goes away: a retry of the same request_id is answered with
+  // the cards of the first attempt (or ERROR_REASON_IN_PROGRESS while they are
+  // still being bought), never with more cards. A card the issuer builds
+  // slowly comes back CREATING and turns ACTIVE by itself.
+  //
+  // In the PLATFORM issue mode the issuer and BIN are chosen by the platform
+  // and the issue is paid from the organisation's balance; `bin` and
+  // `issuer_account_id` are honoured only in the OWN mode.
+  //
+  // admin: for anybody; member: for themselves, and for every person who
+  // gave them RIGHT_ISSUE on all of their cards (the card is that person's:
+  // their frame, their issuer, their top-up programme); viewer: never.
+  rpc Issue(IssueRequest) returns (IssueResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_issue", title: "Выпуск карты"}
+      summary: "Выпускает новые карты человеку: лимит, эмитент, БИН."
+      scope: "cards:write"
+      idempotency: {field: "request_id"}
+      errors: "not_allowed"
+      errors: "limit_reached"
+      errors: "insufficient_balance"
+      errors: "not_in_plan"
+      errors: "not_found"
+      errors: "issuer_unsupported"
+      errors: "issuer_failed"
+      errors: "in_progress"
+      errors: "topup_account_empty"
+      help: "guides/issue-card"
+    };
+  }
+  // Get reads one card the caller can see; a card that does not exist and a
+  // card the caller does not see are both ERROR_REASON_NOT_FOUND.
+  rpc Get(GetRequest) returns (GetResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_get", title: "Карта"}
+      summary: "Одна карта: статус, лимит, потрачено, у кого в руках."
+      scope: "cards:read"
+      errors: "not_found"
+    };
+  }
+  // List is the cards the caller can see that the filter selects, a page at
+  // a time, with how many people and services hold them.
+  rpc List(ListRequest) returns (ListResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_list", title: "Карты"}
+      summary: "Карты, которые вам видны, с фильтром и по страницам."
+      scope: "cards:read"
+      errors: "invalid_filter"
+    };
+  }
+  // Update changes what the card's owner (or an admin) may change: name,
+  // limits, labels, holder data. A limit the issuer cannot hold
+  // (Card.capabilities) is refused, not ignored — a per-transaction cap the
+  // issuer lacks is a rule, not a limit.
+  rpc Update(UpdateRequest) returns (UpdateResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_update", title: "Изменить карту"}
+      summary: "Меняет название, лимит или метки карты."
+      scope: "cards:write"
+      errors: "not_found"
+      errors: "not_allowed"
+      errors: "limit_reached"
+      errors: "insufficient_balance"
+      errors: "issuer_unsupported"
+      errors: "issuer_failed"
+      help: "guides/card-limits"
+    };
+  }
+  // Pause stops the card. When the issuer cannot stop cards the platform
+  // holds it instead: the status is PAUSED, the card is not handed out and
+  // gives no details, and status_note says the issuer still lets it spend —
+  // what to do in the issuer's cabinet. The owner, an admin, or anyone the
+  // card is shared with for USE may pause.
+  rpc Pause(PauseRequest) returns (PauseResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_pause", title: "Пауза карты"}
+      summary: "Ставит карту на паузу: платежи по ней не пройдут."
+      scope: "cards:write"
+      errors: "not_found"
+      errors: "not_allowed"
+      errors: "issuer_failed"
+      help: "guides/pause-and-close"
+    };
+  }
+  // Resume lifts a pause or a hold. On a QUARANTINE card it is an admin's
+  // verdict that the issuer's page shows the details again.
+  rpc Resume(ResumeRequest) returns (ResumeResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_resume", title: "Снять паузу"}
+      summary: "Снимает паузу с карты."
+      scope: "cards:write"
+      errors: "not_found"
+      errors: "not_allowed"
+      errors: "issuer_failed"
+      help: "guides/pause-and-close"
+    };
+  }
+  // Close ends the card for good at the issuer: it never pays or opens
+  // again. The owner or an admin may close; an issuer that cannot close
+  // cards answers ERROR_REASON_ISSUER_UNSUPPORTED.
+  rpc Close(CloseRequest) returns (CloseResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_close", title: "Закрыть карту"}
+      summary: "Закрывает карту навсегда; остаток возвращается."
+      scope: "cards:write"
+      errors: "not_found"
+      errors: "not_allowed"
+      errors: "issuer_unsupported"
+      errors: "issuer_failed"
+      errors: "topup_move_open"
+      help: "guides/pause-and-close"
+    };
+  }
+  // Bulk applies one action to many cards: those named, or those a Filter
+  // selects ("freeze all my cards" is Bulk with owner = me and PAUSE). Each
+  // card is checked as if it were the only one; one card's refusal does not
+  // stop the rest.
+  //
+  // Up to 1000 selected cards the call applies the action and answers the
+  // outcome. Beyond that ("pause every card labelled uk" in an organisation
+  // of thousands) the cards are worked through in the background: the
+  // answer carries `operation_id`, and GetBulkOperation follows it.
+  rpc Bulk(BulkRequest) returns (BulkResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // GetBulkOperation follows a Bulk that runs in the background: how many
+  // cards are done, how many were refused and why. Only whoever started it,
+  // or an admin, reads it; anybody else is answered ERROR_REASON_NOT_FOUND.
+  rpc GetBulkOperation(GetBulkOperationRequest) returns (GetBulkOperationResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // RevealNumber shows one card's number to a PERSON, never to a service (a
+  // service gets a ticket from PanService). The guarantees: a card the
+  // caller can see, and — for a member — owns, holds or was given for USE or
+  // VIEW; the journal row written BEFORE the issuer is asked, so a reveal
+  // that cannot be recorded does not happen; a cooldown
+  // per person per card. The owner and admins see every reveal in
+  // ListChanges.
+  rpc RevealNumber(RevealNumberRequest) returns (RevealNumberResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListChanges is the journal: what happened to cards, who did it and on
+  // whose behalf — issued, shared, used somewhere, number shown, paused by a
+  // rule. With filter.card_ids it is one card's history; with
+  // filter.updated_since it is the feed a client that pulls instead of
+  // subscribing keeps itself fresh with.
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_list_changes", title: "Изменения карт"}
+      summary: "Что менялось в картах: выпуск, лимиты, паузы, закрытия."
+      scope: "cards:read"
+      errors: "not_found"
+      errors: "invalid_filter"
+      help: "guides/integrations"
+    };
+  }
+  // GetCardFunding is a top-up card's money: its target and buffer, the
+  // places it pays at, the journal of every move with the reason and what it
+  // was decided from, and every charge with whom it came from. A limit card
+  // answers its funding and nothing else. Who sees the card reads it.
+  rpc GetCardFunding(GetCardFundingRequest) returns (GetCardFundingResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // FundNow («Докинуть сейчас») funds a top-up card to its target (or its
+  // buffer) now — a resting card wakes. One open move per card: while one is
+  // under way it is answered, no second one starts. The owner, an admin, or
+  // anyone the card is shared with for USE.
+  rpc FundNow(FundNowRequest) returns (FundNowResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ConfirmPlace («Это мой кабинет») says a place is the organisation's —
+  // one of the card's candidate places (GetCardFunding places, or the
+  // candidates of the charge named; anything else is INVALID_ARGUMENT): the
+  // link is stored as certain, a pause for a foreign charge is lifted and
+  // the card is funded again. Audited. The owner or an admin.
+  rpc ConfirmPlace(ConfirmPlaceRequest) returns (ConfirmPlaceResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListChargeAsks is the asks about unexplained charges (ChargeAsk) of the
+  // last 30 days, newest first: an administrator reads every ask of the
+  // organisation in any mode, with the window's numbers (stats) — in
+  // CHARGE_ASK_MODE_SHADOW that is what would have been asked; anyone else
+  // reads the asks of the cards they see, and only once the organisation
+  // shows them (SHOW or ASK), never the numbers.
+  rpc ListChargeAsks(ListChargeAsksRequest) returns (ListChargeAsksResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // AnswerChargeAsk answers an open ask with one press: MINE, LOST_ACCESS
+  // (pause = also pause the card; the person lifts it themselves) or
+  // NOT_MINE (the card is paused — only an administrator lifts it — and the
+  // administrators are told at once). Whoever may use the card answers; an
+  // answered ask answers as it is (the first answer stands). Audited.
+  rpc AnswerChargeAsk(AnswerChargeAskRequest) returns (AnswerChargeAskResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListLiveThreeDS is every 3-D Secure code still alive for the cards the
+  // caller owns or holds now — what the cabinet shows by itself in a banner
+  // on every page, with no button to press (the same code also reaches the
+  // person through the notification hub). A PERSON only: a key or a service
+  // account is answered ERROR_REASON_NOT_ALLOWED; a service waits with
+  // PanService.WaitThreeDS. Reading here takes nothing: a code read here is
+  // still handed out by WaitThreeDS to whoever waits for it. Cheap enough to
+  // be asked every few seconds; reads are not journaled (a code is not a card
+  // number, and the person was already sent it).
+  rpc ListLiveThreeDS(ListLiveThreeDSRequest) returns (ListLiveThreeDSResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // RequestCard asks the organisation's administrators for what the caller
+  // may not do themselves: kind CARD (the default) — a new card, when their
+  // frame or budget refuses one; kind RESUME — to resume card_id, a card of
+  // theirs an administrator or a protection rule paused (only an
+  // administrator lifts such a pause: CardService.Resume refuses the member).
+  // The administrators are told through the notification hub
+  // (cards.card.requested / cards.card.resume_requested) with a link to the
+  // person's page or the card; the call sends nothing new if the same person
+  // asked the same less than 10 minutes ago (sent = false). A PERSON only.
+  rpc RequestCard(RequestCardRequest) returns (RequestCardResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // SetNote writes the card's one note (Card.note): a line about the card
+  // for everybody who sees it — «the BM is not created», «do not touch». An
+  // empty text takes the note off. Whoever may change the card writes it
+  // (its owner, an admin — as Update); whoever sees the card reads it. Every
+  // write is in the card's journal (ListChanges kind "card.note_set").
+  rpc SetNote(SetNoteRequest) returns (SetNoteResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_card_set_note", title: "Нотатка карты"}
+      summary: "Пишет или снимает нотатку карты, видную всем, кто видит карту."
+      scope: "cards:write"
+      errors: "not_found"
+      errors: "not_allowed"
+      help: "guides/labels-and-notes"
+    };
+  }
+  // ListFundingMoves is the top-ups and withdrawals of cards (the money the
+  // platform moved between an issuer account and its cards) — never spend.
+  // Filtered by whose card it is (the card's person at the move's time: its
+  // owner then, else its holder then — history before 2026-12-06 — else
+  // its owner now), by card and by time, newest
+  // first, with totals over the whole filter. An administrator or a viewer.
+  rpc ListFundingMoves(ListFundingMovesRequest) returns (ListFundingMovesResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // AddUsage records where the card works — the client's thing it pays for
+  // (an ad account, a profile): the card stays its owner's, and every person it is shared with for USE keeps using it.
+  // Idempotent by (card, app, external_id): adding the same usage again
+  // updates its url, label and operator.
+  //
+  // exclusive claims the card for this one thing: refused with
+  // ERROR_REASON_CARD_IN_USE when the card already has a live usage of
+  // another (app, external_id). The check and the write run under the
+  // card's lock, so of two exclusive claims of one card exactly one wins.
+  //
+  // limits sets the issuer's limits with the usage (only the fields given;
+  // the rest stay), held to the caller's frame like Update — a limit past
+  // it is limit_reached and records nothing.
+  //
+  // The card's owner, an admin, a person the card is shared with for USE
+  // (that card, a label it carries, or all of its owner's cards), or a
+  // service acting on behalf of such a person.
+  rpc AddUsage(CardServiceAddUsageRequest) returns (CardServiceAddUsageResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // RemoveUsage forgets one usage, and only that one: the card, its limits
+  // and its other usages stay. Removing a usage the card does not have is
+  // not an error. Who may: as AddUsage.
+  rpc RemoveUsage(CardServiceRemoveUsageRequest) returns (CardServiceRemoveUsageResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+}
+
+// Card is a card as everyone sees it, whichever issuer made it. It never
+// carries the number.
+message Card {
+  // The card's id.
+  string id = 1;
+  // The organization the card belongs to.
+  string org_id = 2;
+  // The card number's last four digits.
+  string last4 = 3;
+  // The card's name.
+  string name = 4;
+  // The card number's first digits (BIN).
+  string bin = 5;
+  // "visa", "mastercard".
+  string network = 6;
+  // ISO 4217.
+  string currency = 7;
+  // Where the card stands now.
+  CardStatus status = 8;
+  // Why the status is what it is, in words: "у эмитента не остановить" on a
+  // hold, what the issuer's page lacked on a quarantine, how long a CREATING
+  // card has been building.
+  string status_note = 9;
+  // Whose card it is: a person, a service, or the organization.
+  Principal owner = 10;
+  // 11 was holder: holding a card is gone (2026-12-06) — who may use a card
+  // is its owner and its USE shares, where it works is its usages.
+  reserved 11;
+  reserved "holder";
+  // Label names.
+  repeated string labels = 12;
+  // The limits the issuer holds for the card.
+  Limits limits = 13;
+  // What the card has spent, in the card's currency.
+  Money spent_total = 14;
+  // completed + pending − refunded since local midnight in the organisation's
+  // report time zone.
+  Money spent_today = 15;
+  // Empty in the PLATFORM issue mode: the organisation does not see whose
+  // account the card was issued from.
+  optional string issuer_account_id = 16;
+  // Where the card works.
+  repeated Usage usages = 17;
+  // When the card was created.
+  google.protobuf.Timestamp created_at = 18;
+  // When the card was last changed.
+  google.protobuf.Timestamp updated_at = 19;
+  // What the card's issuer can do with it — "pause", "close", "limit_total",
+  // "limit_per_txn", "rename", "number", "three_ds". The app hides a
+  // button whose capability is missing; the API refuses the call.
+  repeated string capabilities = 20;
+  // The tightest per-card daily_limit rule reaching this card (its own, a
+  // label's, its owner's, the organisation's): spent_today of it
+  // is the day's usage. Unset: no daily limit reaches the card.
+  optional Money daily_limit = 21;
+  // 22 was last_holding: the journal (ListChanges) keeps the history.
+  reserved 22;
+  reserved "last_holding";
+  // Why the card has the status it has, as a fact a program can act on
+  // (status_note is the same thing in words for a person). UNSPECIFIED when
+  // there is nothing to explain: an ACTIVE or CREATING card, a FAILED one, a
+  // card somebody closed.
+  CardStatusReason status_reason = 23;
+  // The card the issuer reissued this one as. Set together with status
+  // CLOSED and status_reason REPLACED: the usages moved to
+  // the successor, this card keeps its spend and its history.
+  optional CardLink replaced_by = 24;
+  // The card this one was reissued from — the reverse of replaced_by.
+  optional CardLink replaces = 25;
+  // When the issuer's record of this card (status, limits, spend) was last
+  // read into the platform. Unset: never synced since it was issued. A
+  // client says how old the numbers are by it.
+  optional google.protobuf.Timestamp synced_at = 26;
+  // How the card gets its money: the issuer's limit (as before) or its own
+  // balance the platform keeps funded (top-up). The issuer's word.
+  CardFunding funding = 27;
+  // TOP-UP only: what is on the card now, as the issuer last said.
+  optional Money on_card_usd = 28;
+  // TOP-UP only: what the platform keeps on the card — what its places will
+  // charge next, or its buffer when they cannot be read.
+  optional Money target_usd = 29;
+  // TOP-UP only: where the card stands; UNSPECIFIED on a limit card.
+  FundingState funding_state = 30;
+  // TOP-UP only: the next charge the card is funded for.
+  optional ExpectedCharge next_charge = 31;
+  // TOP-UP only: since when the issuer refuses to fund this card
+  // (CardFundingSummary.refused_since); unset while it funds it.
+  optional google.protobuf.Timestamp topup_refused_since = 32;
+  // The card's note (CardService.SetNote); unset when it has none.
+  optional CardNote note = 33;
+  // Where the card stands: up to three places, the worst state first (DEAD,
+  // then UNKNOWN, then ALIVE), as the organisation's places adapter last
+  // said. Empty where nothing is connected or the card stands nowhere.
+  repeated CardPlace places = 34;
+  // How many places the card stands in, all of them (places holds at most
+  // three).
+  int32 places_total = 35;
+}
+
+// CardNote is the one note of a card, seen by everybody who sees the card.
+message CardNote {
+  // The text, 1–500 characters.
+  string text = 1;
+  // Who wrote it last.
+  Principal updated_by = 2;
+  // When it was written last.
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+// CardPlace is one place a card stands in — an account of another product
+// that pays with it. Cards knows only the place's name, link and state, as
+// the organisation's places adapter says them (card.places.v1); why the
+// place is in its state is a code a client words in its own language.
+message CardPlace {
+  // The place's name, as the adapter calls it.
+  string name = 1;
+  // Where to open the place; may be empty.
+  string url = 2;
+  // How the place is doing.
+  PlaceState state = 3;
+  // How sure the adapter is that this card is the one in the place.
+  PlaceLink link = 4;
+  // Deprecated: the adapter's own words (in its language, not the
+  // reader's). Word `reason_code` instead; never show this to a person.
+  string reason = 5 [deprecated = true];
+  // When the adapter last read the place.
+  google.protobuf.Timestamp seen_at = 6;
+  // Why the state is what it is; UNSPECIFIED = nothing said (an alive
+  // place, or an adapter that sends no code): word the state alone.
+  PlaceReason reason_code = 7;
+  // Since when the place is in its state («switched off 05.12 at 14:32»);
+  // absent when the adapter does not know.
+  google.protobuf.Timestamp since = 8;
+}
+
+// CardStatusReason says WHY a card is not simply ACTIVE — who stopped it and
+// who can start it again. Every issuer's own word is folded into these.
+enum CardStatusReason {
+  // Not set: nothing to explain (see Card.status_reason).
+  CARD_STATUS_REASON_UNSPECIFIED = 0;
+  // PAUSED by a person: the issuer stopped the card, and Resume (by its
+  // owner or an admin) starts it again. Includes a pause made in the
+  // issuer's own cabinet — the issuer reports it the same way.
+  CARD_STATUS_REASON_USER_PAUSED = 1;
+  // PAUSED by a person, but the issuer cannot stop cards: the platform holds
+  // the card (not handed out, no details, no ticket) while the issuer STILL
+  // lets it spend. status_note says what to do in the issuer's cabinet.
+  // Resume lifts the hold.
+  CARD_STATUS_REASON_PLATFORM_HOLD = 2;
+  // PAUSED by a rule's breach (a stop at the issuer, or the platform's hold
+  // where the issuer cannot stop cards). Lifted by itself when the breach
+  // passes or its alert is resolved.
+  CARD_STATUS_REASON_RULE_PAUSED = 3;
+  // PAUSED by the ISSUER: its own block or hold on the card. Nothing in the
+  // platform lifts it; a card that must keep working is replaced.
+  CARD_STATUS_REASON_ISSUER_BLOCKED = 4;
+  // QUARANTINE: the issuer's page did not show a usable number, expiry or
+  // CVV. An admin's Resume readmits it.
+  CARD_STATUS_REASON_QUARANTINE = 5;
+  // CLOSED because the issuer reissued it as another card (replaced_by).
+  CARD_STATUS_REASON_REPLACED = 6;
+}
+
+// CardLink names another card in a reissue: which, its last four digits,
+// and when the two were linked.
+message CardLink {
+  // The other card's id.
+  string card_id = 1;
+  // The other card's last four digits.
+  string last4 = 2;
+  // When the two cards were linked.
+  google.protobuf.Timestamp at = 3;
+}
+
+// Limits are what the ISSUER holds. Everything else — a day, a week, a
+// country — is a rule.
+message Limits {
+  // Unset: no limit at the issuer.
+  optional Money total = 1;
+  // Only when the issuer holds per-transaction limits.
+  optional Money per_txn = 2;
+}
+
+// Usage is where the card works. Everything here comes from the client that
+// added it; the cards service keeps it and shows it, and knows nothing about
+// what it names.
+message Usage {
+  // The client application, as it names itself ("vibe-accounts", "anty").
+  string app = 1;
+  // The client's own id of the thing the card pays for.
+  string external_id = 2;
+  // A link to open that thing in the client.
+  string url = 3;
+  // What to call it ("Google Ads · 812-…-4410").
+  string label = 4;
+  // Who added it, and when — filled by the server.
+  Principal added_by = 5;
+  // When the usage was added; filled by the server.
+  google.protobuf.Timestamp added_at = 6;
+  // 7 was on_behalf_of (the holder a usage was added for); operator names
+  // who works it.
+  reserved 7;
+  reserved "on_behalf_of";
+  // The person who runs the thing the card pays for — the buyer of the ad
+  // account — as the client says (a person, KIND_PERSON): who works it, not
+  // whose money it is. The card's spend stays on the person it hangs on
+  // (SpendService spent_by, GROUP_BY_PERSON); adding the usage again with
+  // another operator names another, nothing moves.
+  optional Principal operator = 8;
+}
+
+// IssueRequest buys new cards.
+message IssueRequest {
+  // One press of the button, chosen by the caller and kept across retries of
+  // that press.
+  string request_id = 1 [(buf.validate.field).string.min_len = 1];
+  // Whose the cards will be. Unset: the caller. A member names only
+  // themselves or one of GetMeResponse.issues_for.
+  Principal owner = 2;
+  // How many cards to issue, from 1 to 50.
+  int32 count = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 50
+  }];
+  // The limit of each card at the issuer.
+  Limits limits = 4;
+  // The name each card gets.
+  string name = 5;
+  // Label names each card gets.
+  repeated string labels = 6;
+  // ISO 4217; empty: the issuer's default.
+  string currency = 7;
+  // OWN mode only: a BIN from IssuingService.ListBins.
+  string bin = 8;
+  // OWN mode only: empty is the organisation's default account.
+  string issuer_account_id = 9;
+  // Holder data for these cards; empty lets the BIN or account decide.
+  string holder_profile_id = 10;
+  // 11 was take (put the cards in the owner's hands): a card is its owner's
+  // to use from the start.
+  reserved 11;
+  reserved "take";
+  // Frame the owner on their first card (see OwnerFrame). An administrator,
+  // or a service acting for the owner; anybody else is refused.
+  OwnerFrame owner_frame = 12;
+}
+
+// OwnerFrame asks for the owner's frame (IssuingService.SavePersonLimits) to
+// be set from this issue, before anything is bought: its issuer, a card's
+// limit and the whole budget from limits.total, and a day's cap. It is how a
+// service that issues somebody their first card says how far they are
+// trusted. It applies once: a person who already has a frame keeps it, and
+// so does a repeat of a press already made — after that the frame is the
+// administrators' to change.
+message OwnerFrame {
+  // What the owner's cards may spend together in a report day. No issuer
+  // holds a daily limit: it is the person's daily_limit rule — a notice at
+  // 80 %, their cards paused at 100 % until the day turns.
+  Money daily = 1 [(buf.validate.field).required = true];
+}
+
+// IssueResponse carries the issued cards.
+message IssueResponse {
+  // The cards of this request; a card the issuer builds slowly is CREATING.
+  repeated Card cards = 1;
+}
+
+// GetRequest names the card to read.
+message GetRequest {
+  // The card's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// GetResponse carries the card.
+message GetResponse {
+  // The card.
+  Card card = 1;
+}
+
+// ListRequest selects the cards to list.
+message ListRequest {
+  // Which cards; empty: every card the caller can see.
+  Filter filter = 1;
+  // The page to read.
+  PageRequest page = 2;
+  // "created_at", "updated_at", "spent_today", "spent_total", "last4";
+  // a leading "-" sorts descending. Empty: newest first.
+  string order_by = 3;
+}
+
+// ListResponse is one page of cards.
+message ListResponse {
+  // The cards on this page.
+  repeated Card cards = 1;
+  // The next page, if any.
+  PageResponse page = 2;
+  // 3..5 were holder_count / holder_people / holder_services (holding).
+  reserved 3 to 5;
+  reserved "holder_count", "holder_people", "holder_services";
+  // The organisation has a places adapter connected: Card.places is read for
+  // its live cards. false: nothing tells where cards stand — a client shows
+  // no «where it stands» column at all rather than «nowhere» on every card.
+  bool places_connected = 6;
+}
+
+// UpdateRequest names a card and what to change on it.
+message UpdateRequest {
+  // The card's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // The new name; unset keeps it.
+  optional string name = 2;
+  // Replaces the card's limits when set.
+  optional Limits limits = 3;
+  // Label names to add to the card.
+  repeated string add_labels = 4;
+  // Label names to remove from the card.
+  repeated string remove_labels = 5;
+  // "" clears the card's own choice and lets the BIN or account decide.
+  optional string holder_profile_id = 6;
+}
+
+// UpdateResponse carries the card after the change.
+message UpdateResponse {
+  // The card.
+  Card card = 1;
+}
+
+// PauseRequest names the card to pause.
+message PauseRequest {
+  // The card's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // A reason in words. The server does not record it at present.
+  string reason = 2;
+}
+
+// PauseResponse carries the card after the pause.
+message PauseResponse {
+  // The card.
+  Card card = 1;
+}
+
+// ResumeRequest names the card to resume.
+message ResumeRequest {
+  // The card's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// ResumeResponse carries the card after the resume.
+message ResumeResponse {
+  // The card.
+  Card card = 1;
+}
+
+// CloseRequest names the card to close.
+message CloseRequest {
+  // The card's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  // A reason in words. The server does not record it at present.
+  string reason = 2;
+}
+
+// CloseResponse carries the card after the close.
+message CloseResponse {
+  // The card.
+  Card card = 1;
+}
+
+// BulkAction is what Bulk does to each selected card.
+enum BulkAction {
+  // Not set.
+  BULK_ACTION_UNSPECIFIED = 0;
+  // Pauses each card, as Pause.
+  BULK_ACTION_PAUSE = 1;
+  // Resumes each card, as Resume.
+  BULK_ACTION_RESUME = 2;
+  // Closes each card, as Close.
+  BULK_ACTION_CLOSE = 3;
+  // Uses BulkRequest.limits.
+  BULK_ACTION_SET_LIMITS = 4;
+  // Uses BulkRequest.labels.
+  BULK_ACTION_ADD_LABELS = 5;
+  // Uses BulkRequest.labels.
+  BULK_ACTION_REMOVE_LABELS = 6;
+  // Uses BulkRequest.note: writes it on each card, as SetNote (empty takes
+  // the notes off).
+  BULK_ACTION_SET_NOTE = 7;
+}
+
+// BulkRequest is one action over many cards.
+message BulkRequest {
+  // The cards: Filter.card_ids for a selection, any other field for "all
+  // that match". An empty filter is refused — it would be every card.
+  Filter filter = 1 [(buf.validate.field).required = true];
+  // What to do to each card.
+  BulkAction action = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // BULK_ACTION_SET_LIMITS: the limits each card gets.
+  Limits limits = 3;
+  // BULK_ACTION_ADD_LABELS, BULK_ACTION_REMOVE_LABELS: the label names.
+  repeated string labels = 4;
+  // A reason in words. The server does not record it at present.
+  string reason = 5;
+  // BULK_ACTION_SET_NOTE: the note each card gets; empty takes it off.
+  string note = 6 [(buf.validate.field).string.max_len = 500];
+}
+
+// BulkResponse is the outcome of a Bulk.
+message BulkResponse {
+  // Cards the action was applied to.
+  int32 succeeded = 1;
+  // Cards that refused the action.
+  int32 failed = 2;
+  // Why each refused card refused.
+  repeated BulkFailure failures = 3;
+  // Set when the cards are worked through in the background (more than 1000
+  // selected): succeeded and failed are then 0, and GetBulkOperation tells
+  // how it goes.
+  string operation_id = 4;
+  // How many cards the filter selected.
+  int32 selected = 5;
+}
+
+// GetBulkOperationRequest names the background Bulk to follow.
+message GetBulkOperationRequest {
+  // BulkResponse.operation_id.
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// GetBulkOperationResponse carries the operation.
+message GetBulkOperationResponse {
+  // The operation.
+  BulkOperation operation = 1;
+}
+
+// BulkOperationState is where a background Bulk stands.
+enum BulkOperationState {
+  // Not set.
+  BULK_OPERATION_STATE_UNSPECIFIED = 0;
+  // Still working through the cards.
+  BULK_OPERATION_STATE_RUNNING = 1;
+  // Every selected card was tried; `failures` says which were refused.
+  BULK_OPERATION_STATE_DONE = 2;
+  // The operation itself stopped before trying every card (`done` says how
+  // far it got); the cards it did not reach are unchanged.
+  BULK_OPERATION_STATE_FAILED = 3;
+}
+
+// BulkOperation is a Bulk running in the background.
+message BulkOperation {
+  // The operation's id (BulkResponse.operation_id).
+  string id = 1;
+  // The action applied to each card.
+  BulkAction action = 2;
+  // Where the operation stands.
+  BulkOperationState state = 3;
+  // The cards the filter selected when the operation started.
+  int32 total = 4;
+  // Cards tried so far: succeeded + failed.
+  int32 done = 5;
+  // Cards the action was applied to.
+  int32 succeeded = 6;
+  // Cards that refused the action.
+  int32 failed = 7;
+  // The first refusals (at most 200); `failed` counts them all.
+  repeated BulkFailure failures = 8;
+  // Who started the operation.
+  Principal started_by = 9;
+  // When the operation started.
+  google.protobuf.Timestamp started_at = 10;
+  // When the operation ended; unset while RUNNING.
+  optional google.protobuf.Timestamp finished_at = 11;
+}
+
+// BulkFailure is one card that refused a Bulk action.
+message BulkFailure {
+  // The card's id.
+  string card_id = 1;
+  // An ErrorReason, as in ErrorInfo.reason.
+  string reason = 2;
+  // What went wrong, in words.
+  string message = 3;
+}
+
+// RevealNumberRequest names the card whose number to show.
+message RevealNumberRequest {
+  // The card's id.
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  reserved 2;
+  reserved "reason";
+}
+
+// RevealNumberResponse carries the card's details.
+message RevealNumberResponse {
+  // The full card number.
+  string number = 1;
+  // The expiry month.
+  string exp_month = 2;
+  // The expiry year.
+  string exp_year = 3;
+  // The card verification code.
+  string cvv = 4;
+  // The holder data the card is presented with, so a person typing a form
+  // types what an automated client would.
+  HolderData holder = 5;
+  // What the issuer's page did not show ("exp", "cvv"); the rest is still
+  // given, and the app names what is missing instead of blanks.
+  repeated string hidden_by_issuer = 6;
+  // The app hides the number after this instant (five minutes on). The
+  // cooldown between two reads is shorter, so a hidden number can be read
+  // again at once.
+  google.protobuf.Timestamp visible_until = 7;
+}
+
+// HolderData is the cardholder name and address a merchant that checks the
+// address (AVS) is given.
+message HolderData {
+  // The cardholder name.
+  string name = 1;
+  // The street address.
+  string street = 2;
+  // The city.
+  string city = 3;
+  // The state or region.
+  string state = 4;
+  // The postal code.
+  string zip = 5;
+  // ISO 3166-1 alpha-2.
+  string country = 6;
+}
+
+// ListChangesRequest selects the journal entries to list.
+message ListChangesRequest {
+  // Which cards' changes (card_ids for one card, updated_since for a feed).
+  Filter filter = 1;
+  // The page to read.
+  PageRequest page = 2;
+}
+
+// ListChangesResponse is one page of the journal.
+message ListChangesResponse {
+  // The entries on this page, newest first.
+  repeated CardChange changes = 1;
+  // The next page, if any.
+  PageResponse page = 2;
+}
+
+// CardChange is one entry of the journal.
+message CardChange {
+  // The entry's id.
+  string id = 1;
+  // The card the entry is about.
+  string card_id = 2;
+  // "card.issued", "card.updated", "card.paused", "card.resumed",
+  // "card.closed", "card.quarantined", "usage.added", "usage.removed",
+  // "share.added", "share.removed", "number.revealed", "number.granted",
+  // "rule.paused"; history before 2026-12-06 also has "holding.taken",
+  // "holding.returned", "holding.transferred".
+  // A new kind is an addition; clients show unknown kinds as text.
+  string kind = 3;
+  // Who acted: the person, or the service.
+  Principal actor = 4;
+  // The person a service acted for (the "on behalf of" header), when it said.
+  optional Principal on_behalf_of = 5;
+  // A sentence a person can read ("лимит поднят до $5 000", the reason given
+  // for a reveal).
+  string summary = 6;
+  // When it happened.
+  google.protobuf.Timestamp at = 7;
+}
+
+// ListLiveThreeDSRequest asks for the caller's live codes; it has no filter.
+message ListLiveThreeDSRequest {}
+
+// ListLiveThreeDSResponse is the codes still alive.
+message ListLiveThreeDSResponse {
+  // Newest first. Empty: no code is alive.
+  repeated LiveThreeDSCode codes = 1;
+}
+
+// LiveThreeDSCode is one 3-D Secure code that has not expired yet.
+message LiveThreeDSCode {
+  // The card it confirms.
+  string card_id = 1;
+  // The card number's last four digits.
+  string last_four = 2;
+  // The card's name; empty when it has none.
+  string card_name = 3;
+  // The code to type where the card pays or is being added.
+  string code = 4;
+  // When the issuer sent it.
+  google.protobuf.Timestamp received_at = 5;
+  // When it stops being shown (the code lives minutes).
+  google.protobuf.Timestamp expires_at = 6;
+  // Who asked for it ("FACEBK ADS"), when the issuer said; else empty.
+  string merchant = 7;
+  // The amount the code confirms as a decimal string ("12.50"), when the
+  // issuer said; else empty.
+  string amount = 8;
+  // ISO 4217 of amount; empty when amount is.
+  string currency = 9;
+}
+
+// RequestCardRequest is a person's ask for a new card.
+message RequestCardRequest {
+  // What the person asks for.
+  enum Kind {
+    // Read as KIND_CARD.
+    KIND_UNSPECIFIED = 0;
+    // A new card.
+    KIND_CARD = 1;
+    // Resume card_id, paused by an administrator or a protection rule.
+    KIND_RESUME = 2;
+  }
+  // KIND_CARD: what the card is for, in the person's words («FB кабинет 4»);
+  // KIND_RESUME: why it should run again. Optional.
+  string purpose = 1 [(buf.validate.field).string.max_len = 200];
+  // CARD (default) or RESUME.
+  Kind kind = 2;
+  // KIND_RESUME: the card to resume — one the caller owns or holds, paused.
+  // Empty for KIND_CARD.
+  string card_id = 3;
+}
+
+// RequestCardResponse says whether the ask went out now.
+message RequestCardResponse {
+  // false: the person already asked less than 10 minutes ago, so nothing new
+  // was sent; the administrators have the earlier ask.
+  bool sent = 1;
+}
+
+// ListFundingMovesRequest filters the card top-ups and withdrawals.
+message ListFundingMovesRequest {
+  // Only cards of these people (customers subs); empty = everyone.
+  repeated string person_subs = 1;
+  // Only these cards; empty = every card.
+  repeated string card_ids = 2;
+  // Moves created at or after this; unset = no lower bound.
+  google.protobuf.Timestamp from = 3;
+  // Moves created before this (exclusive); unset = now.
+  google.protobuf.Timestamp to = 4;
+  // The page; newest moves first.
+  PageRequest page = 5;
+}
+
+// ListFundingMovesResponse is one page of moves and the totals of the filter.
+message ListFundingMovesResponse {
+  // The moves of the page, newest first.
+  repeated CardFundingMove moves = 1;
+  // Over the whole filter, not the page.
+  FundingMovesTotals totals = 2;
+  // Where the next page starts.
+  PageResponse page = 3;
+}
+
+// CardFundingMove is one top-up or withdrawal of a card as the operations
+// list shows it. Amounts are minor units of currency.
+message CardFundingMove {
+  // The move's id.
+  string id = 1;
+  // The card it moved money on.
+  string card_id = 2;
+  // The card number's last four digits.
+  string last_four = 3;
+  // The card's name; empty when it has none.
+  string card_name = 4;
+  // FUND (onto the card) or WITHDRAW; CLOSE = the rest returned when the
+  // card was closed.
+  FundingMoveKind kind = 5;
+  // Where the move stands.
+  FundingMoveStatus status = 6;
+  // Why it was made.
+  FundingReason reason = 7;
+  // The reason in words for a person.
+  string reason_text = 8;
+  // What was asked to move; for a DONE move what actually moved.
+  int64 amount_minor = 9;
+  // On the card before the move.
+  int64 balance_before_minor = 10;
+  // On the card after it (0 while the move is not DONE).
+  int64 balance_after_minor = 11;
+  // ISO 4217.
+  string currency = 12;
+  // Whose card it is (see ListFundingMoves), when known.
+  optional Principal person = 13;
+  // When it was written down (before the issuer was asked).
+  google.protobuf.Timestamp created_at = 14;
+  // When it ended (done, failed or cancelled); unset while under way.
+  optional google.protobuf.Timestamp finished_at = 15;
+}
+
+// FundingMovesTotals sums the DONE moves of a filter; cancelled_count counts
+// the CANCELLED and FAILED ones (nothing moved).
+message FundingMovesTotals {
+  // Moved onto cards.
+  int64 funded_minor = 1;
+  // How many moves onto cards.
+  int32 funded_count = 2;
+  // Back from cards (withdrawals and the rest of closed cards).
+  int64 withdrawn_minor = 3;
+  // How many moves back.
+  int32 withdrawn_count = 4;
+  // Moves that moved nothing (cancelled or failed).
+  int32 cancelled_count = 5;
+  // ISO 4217.
+  string currency = 6;
+}
+
+// SetNoteRequest writes a card's note.
+message SetNoteRequest {
+  // The card's id.
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  // The note, up to 500 characters; empty (or only spaces) takes it off.
+  string text = 2 [(buf.validate.field).string.max_len = 500];
+}
+
+// SetNoteResponse carries the note as written.
+message SetNoteResponse {
+  // Unset when the note was taken off.
+  optional CardNote note = 1;
+}
+
+// CardServiceAddUsageRequest records where a card works (CardService.AddUsage).
+message CardServiceAddUsageRequest {
+  // The card's id.
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  // Where the card works: app and external_id are required; operator names
+  // who runs the thing (a person names only themselves; a service or an
+  // admin names anyone).
+  Usage usage = 2 [(buf.validate.field).required = true];
+  // Claim the card for this one thing: refused with ERROR_REASON_CARD_IN_USE
+  // when the card already has a live usage of another (app, external_id).
+  // The same usage again is not a conflict. False: the card may work for
+  // several things at once.
+  bool exclusive = 3;
+  // Sets the issuer's limits together with the usage: total and per_txn,
+  // each only when given (an unset one keeps the card's). Held to the
+  // caller's frame as Update's limits are; refused (limit_reached) before
+  // anything is recorded.
+  optional Limits limits = 4;
+}
+
+// CardServiceAddUsageResponse carries the card with its usages.
+message CardServiceAddUsageResponse {
+  // The card after the usage was recorded.
+  Card card = 1;
+}
+
+// CardServiceRemoveUsageRequest names the usage to forget
+// (CardService.RemoveUsage).
+message CardServiceRemoveUsageRequest {
+  // The card's id.
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  // The usage's client application (Usage.app).
+  string app = 2 [(buf.validate.field).string.min_len = 1];
+  // The usage's external id (Usage.external_id).
+  string external_id = 3 [(buf.validate.field).string.min_len = 1];
+  // Why, for the card's journal.
+  string reason = 4;
+}
+
+// CardServiceRemoveUsageResponse carries the card with its remaining usages.
+message CardServiceRemoveUsageResponse {
+  // The card after the usage was removed.
+  Card card = 1;
+}

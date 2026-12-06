@@ -1,0 +1,328 @@
+syntax = "proto3";
+
+package vibe.api.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-common/gen/vibe/api/v1;apiv1";
+
+// vibe.api.v1 — what a product's proto says about its API beyond the wire
+// shape (vibe-infra docs/specs/saas/docs.md §5). One option per service and
+// one per method feed everything generated from the proto by
+// protoc-gen-vibe-api (vibe-common cmd/protoc-gen-vibe-api, §6): the OpenAPI
+// document and its Scalar page, the API manifest saas-gate and docskit read,
+// the mcpbridge registry, skills.md, the error pages and the Go reason values
+// apierr builds refusals from.
+//
+// There is no default: a service without (vibe.api.v1.service) is an error of
+// the generator. Only a PUBLIC method is reachable with a console `vk_` key;
+// the gateway refuses a key on anything else (docs.md Р4).
+//
+// A product declares its refusals once, in one enum per proto package marked
+// (vibe.api.v1.reasons) = true:
+//
+//	enum ErrorReason {
+//	  option (vibe.api.v1.reasons) = true;
+//	  ERROR_REASON_UNSPECIFIED = 0;
+//	  ERROR_REASON_ISSUER_UNSUPPORTED = 1 [(vibe.api.v1.reason) = {
+//	    code: CODE_FAILED_PRECONDITION
+//	    fix: "Pick a BIN of an issuer the organization has connected."
+//	  }];
+//	}
+//
+// The wire reason is the value name without the enum prefix in lower snake
+// case (`issuer_unsupported`); google.rpc.ErrorInfo.domain is the proto
+// package (`cards.v2`). The reasons of the platform itself are PlatformReason
+// below, declared once for every product.
+//
+// Extension numbers: 51700, the holding's in-house range.
+
+// Visibility is who may call a service or a method.
+enum Visibility {
+  VISIBILITY_UNSPECIFIED = 0;
+  // Only the product's own surfaces and trusted service accounts. Never in
+  // the public API, the OpenAPI document or the MCP tool list.
+  VISIBILITY_INTERNAL = 1;
+  // The customer's API: reachable with a console `vk_` key that holds the
+  // method's scope, documented at /docs/api. Whether «Напарник» is offered
+  // it as a tool is a separate decision: (vibe.api.v1.method).assistant.
+  VISIBILITY_PUBLIC = 2;
+}
+
+// Stability is the promise a public method makes about its shape.
+enum Stability {
+  STABILITY_UNSPECIFIED = 0;
+  // May change; a breaking change needs a changelog entry (docs.md А12).
+  STABILITY_BETA = 1;
+  // Never broken in place: a breaking change is a new version beside it
+  // (`oasdiff breaking` is an error, docs.md А8).
+  STABILITY_GA = 2;
+  // Still answers until `sunset`, then goes; callers are told 30 days before
+  // (hub event api.sunset_soon).
+  STABILITY_DEPRECATED = 3;
+}
+
+// Code mirrors the Connect error codes, number for number
+// (connectrpc.com/connect Code), so a reason names the code it is refused
+// with.
+enum Code {
+  CODE_UNSPECIFIED = 0;
+  CODE_CANCELED = 1;
+  CODE_UNKNOWN = 2;
+  CODE_INVALID_ARGUMENT = 3;
+  CODE_DEADLINE_EXCEEDED = 4;
+  CODE_NOT_FOUND = 5;
+  CODE_ALREADY_EXISTS = 6;
+  CODE_PERMISSION_DENIED = 7;
+  CODE_RESOURCE_EXHAUSTED = 8;
+  CODE_FAILED_PRECONDITION = 9;
+  CODE_ABORTED = 10;
+  CODE_OUT_OF_RANGE = 11;
+  CODE_UNIMPLEMENTED = 12;
+  CODE_INTERNAL = 13;
+  CODE_UNAVAILABLE = 14;
+  CODE_DATA_LOSS = 15;
+  CODE_UNAUTHENTICATED = 16;
+}
+
+// Service is the option every service carries.
+message Service {
+  // Required on every service.
+  Visibility visibility = 1;
+  // Required when PUBLIC; a method may override it.
+  Stability stability = 2;
+}
+
+// Method is the option of one RPC. On a PUBLIC method `scope`, the effective
+// stability and `errors` are required.
+message Method {
+  // "<product>:read|write|admin" — the `vk_` key scope the method needs. The
+  // product must be the generator's `product`. `:read` marks the method
+  // read-only (MCP readOnlyHint, api.manifest.json read_only).
+  string scope = 1;
+  // Overrides the service's stability.
+  Stability stability = 2;
+  // INTERNAL here hides one method of a PUBLIC service. A method of an
+  // INTERNAL service is never PUBLIC.
+  Visibility visibility = 3;
+  // Required on a creating method (Create*, Issue*, Add*, …): the request
+  // field carrying the caller's idempotency key.
+  Idempotency idempotency = 4;
+  // Wire reasons the method raises itself ("issuer_unsupported"): a reason of
+  // the package's reasons enum or a PlatformReason. Gateway reasons
+  // (product_not_in_plan, org_suspended, unauthenticated, scope_insufficient)
+  // apply to every method and are never listed.
+  repeated string errors = 5;
+  // A docs.yaml page path ("guides/issue-card") — «Как в интерфейсе», the
+  // same task done in the product's screens.
+  string help = 6;
+  // YYYY-MM-DD the method stops answering; required when DEPRECATED.
+  string sunset = 7;
+  // One line in a person's words: what the call does for them, without the
+  // product's internal terms ("The profiles you can see, with their status
+  // and proxy."). Required on an assistant tool; the tool's description,
+  // api.manifest.json summary and skills.md.
+  string summary = 8;
+  // The call changes things for real and the caller cannot take it back by
+  // calling again: it deletes, revokes, wipes or spends. MCP destructiveHint;
+  // an agent's core never offers such a tool to a model and calls it itself
+  // after the person's «да». Never on a `:read` scope.
+  bool destructive = 9;
+  // Offered to «Напарник» (the assistant) as an MCP tool through mcpbridge.
+  // Absent = not offered: mcp.registry.json excludes the method. Independent
+  // of visibility: an INTERNAL method a person may call in the product's own
+  // screens can be offered (the gateway delegates the person's own rights).
+  Assistant assistant = 10;
+}
+
+// Assistant is how the assistant is offered one method.
+message Assistant {
+  // The MCP tool name, `<product>_<what>` in lower snake case ("anty_list_
+  // profiles"); unique across the product. Empty = <product>_<service without
+  // Service>_<method>.
+  string tool = 1;
+  // The step title the assistant shows for a call, in the product's
+  // interface language («Профили»): the first sentence of the tool's
+  // description, followed by `summary`. Required.
+  string title = 2;
+}
+
+// Idempotency names the request field that carries the idempotency key: the
+// same key with the same request answers the first result, with another
+// request idempotency_key_reused.
+message Idempotency {
+  // Name of a string field of the request message ("request_id").
+  string field = 1;
+}
+
+// Reason is the option of one value of a reasons enum.
+message Reason {
+  // The Connect code the reason is refused with.
+  Code code = 1;
+  // «Что делать»: one English sentence telling the caller how to get past
+  // the refusal. Required, never empty — it becomes the error page.
+  string fix = 2;
+}
+
+extend google.protobuf.ServiceOptions {
+  // Visibility and stability of the service.
+  Service service = 51700;
+}
+
+extend google.protobuf.MethodOptions {
+  // Scope, stability, idempotency, errors, help, sunset, summary, destructive
+  // and the assistant offer of the method.
+  Method method = 51700;
+}
+
+extend google.protobuf.EnumOptions {
+  // Marks the package's one enum of refusal reasons.
+  bool reasons = 51700;
+}
+
+extend google.protobuf.EnumValueOptions {
+  // Code and fix of one reason.
+  Reason reason = 51700;
+}
+
+// PlatformReason is the reasons of the platform (vibe-infra
+// docs/specs/saas/contracts.md §5), raised by vibe-common (auth/connectauth,
+// entitlements, ports) and console on behalf of every product, with
+// ErrorInfo.domain "vibe.api.v1". A method lists the ones it raises itself in
+// `errors`; the gateway reasons (product_not_in_plan, org_suspended,
+// unauthenticated, scope_insufficient) apply to every method and are
+// documented once. Wire names are the UI's keys: never rename one.
+enum PlatformReason {
+  option (reasons) = true;
+
+  PLATFORM_REASON_UNSPECIFIED = 0;
+
+  // A hard limit of the plan is reached; metadata `meter`, `limit`.
+  PLATFORM_REASON_LIMIT_REACHED = 1 [(reason) = {
+    code: CODE_RESOURCE_EXHAUSTED
+    fix: "Free some of the meter named in metadata or move the organization to a plan with a higher limit."
+  }];
+
+  // The feature is outside the organization's plan; metadata `feature`.
+  PLATFORM_REASON_FEATURE_NOT_IN_PLAN = 2 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Move the organization to a plan that includes the feature named in metadata."
+  }];
+
+  // The product is not in the organization's plan; metadata `product`.
+  // Gateway reason.
+  PLATFORM_REASON_PRODUCT_NOT_IN_PLAN = 3 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Turn the product named in metadata on for your organization in your account settings, then retry."
+  }];
+
+  // The person's role in the product does not allow the action; metadata
+  // `product`, `role` (as the product names it, empty = none), `need`
+  // (read | write | manage | admin).
+  PLATFORM_REASON_ROLE_INSUFFICIENT = 4 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Ask an administrator of the organization for a role that grants the access named in metadata `need`."
+  }];
+
+  // The organization is suspended. Gateway reason.
+  PLATFORM_REASON_ORG_SUSPENDED = 5 [(reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Settle your organization's billing in your account settings; calls resume once it is active again."
+  }];
+
+  // The token carries more than one organization.
+  PLATFORM_REASON_ORG_AMBIGUOUS = 6 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Sign in again choosing one organization, or use a key issued by that organization."
+  }];
+
+  // A service account called on behalf of an organization or person it may
+  // not act for.
+  PLATFORM_REASON_ON_BEHALF_NOT_ALLOWED = 7 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Call with the person's own credentials."
+  }];
+
+  // The method does not support acting as another person.
+  PLATFORM_REASON_ACT_AS_NOT_SUPPORTED = 8 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Stop acting as another person and repeat the call as yourself."
+  }];
+
+  // A published plan version was edited.
+  PLATFORM_REASON_VERSION_IMMUTABLE = 9 [(reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Create a draft version from the published one and edit the draft."
+  }];
+
+  // A publish was rejected by the catalog; metadata `violations` (JSON).
+  PLATFORM_REASON_CATALOG_VIOLATION = 10 [(reason) = {
+    code: CODE_INVALID_ARGUMENT
+    fix: "Fix every violation listed in metadata `violations`, then publish again."
+  }];
+
+  // enforce_sso was switched on without a verified admin login.
+  PLATFORM_REASON_ADMIN_LOGIN_UNVERIFIED = 11 [(reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Sign in once through the organization's identity provider as an administrator, then enforce SSO."
+  }];
+
+  // A key was asked for a scope above its creator's roles; metadata `scope`.
+  PLATFORM_REASON_SCOPE_EXCEEDS_ROLE = 12 [(reason) = {
+    code: CODE_INVALID_ARGUMENT
+    fix: "Request only scopes your own roles hold, or ask an administrator to create the key."
+  }];
+
+  // A support session without the organization's grant, or after it ended;
+  // metadata `org_id`.
+  PLATFORM_REASON_SUPPORT_ACCESS_REQUIRED = 13 [(reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Ask an owner or administrator of the organization to grant support access."
+  }];
+
+  // A change in a support session with edit mode off; metadata `org_id`.
+  PLATFORM_REASON_SUPPORT_READ_ONLY = 14 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Switch the support session to edit mode before changing anything."
+  }];
+
+  // Edit mode or a change under a view-only support grant; metadata `org_id`.
+  PLATFORM_REASON_SUPPORT_EDIT_NOT_ALLOWED = 15 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Ask the organization for a support grant that allows changes."
+  }];
+
+  // The port has no automatic connection for the organization (blocks.md
+  // §3.6); metadata `product`, `port`. Not a failure: the UI shows the manual
+  // path or the offer.
+  PLATFORM_REASON_PORT_NOT_CONNECTED = 16 [(reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "This step needs another service your organization has not connected yet: connect it in your account settings, or do the step by hand in the app."
+  }];
+
+  // The same idempotency key came with a different request.
+  PLATFORM_REASON_IDEMPOTENCY_KEY_REUSED = 17 [(reason) = {
+    code: CODE_INVALID_ARGUMENT
+    fix: "Send a new idempotency key for a different request; reuse a key only to retry the same request."
+  }];
+
+  // No valid credentials: a missing, expired or revoked token or key.
+  // Gateway reason.
+  PLATFORM_REASON_UNAUTHENTICATED = 18 [(reason) = {
+    code: CODE_UNAUTHENTICATED
+    fix: "Send a valid vk_live_ or vk_test_ key as a Bearer token; create one in the app under API keys."
+  }];
+
+  // The key does not hold the method's scope; metadata `scope`. Gateway
+  // reason (docs.md А4).
+  PLATFORM_REASON_SCOPE_INSUFFICIENT = 19 [(reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Create a key that holds the scope named in metadata `scope`."
+  }];
+
+  // The request names no active organization.
+  PLATFORM_REASON_NO_ACTIVE_ORG = 20 [(reason) = {
+    code: CODE_UNAUTHENTICATED
+    fix: "Sign in to an organization, or use a key issued by one."
+  }];
+}

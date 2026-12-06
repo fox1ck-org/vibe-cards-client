@@ -1,0 +1,466 @@
+syntax = "proto3";
+
+// cards.v2 is the contract of the card model as a person thinks about it:
+// a card, whose it is, who it is shared with, where it is used, how much it
+// may spend, what happened.
+//
+// This is the only contract. What is not here on purpose, and must not
+// come back:
+//   - pools, groups, "free cards", stock to keep, "hold N in reserve": a card
+//     is issued, shared, used somewhere — nothing else (holding a card,
+//     take/return/transfer, is gone since 2026-12-06);
+//   - roles beyond admin / member / viewer: an assistant is a member somebody
+//     shared "all my cards" with, with the USE right (or ISSUE, to issue new
+//     cards in their name); there are no teams and no team leads;
+//   - the name of any neighbouring service: a usage is four opaque strings the
+//     client sends, nothing here knows what an ad account is;
+//   - decimal strings for money: every amount is Money{minor, currency}.
+//
+// Errors carry a google.rpc.ErrorInfo detail whose `reason` is an
+// ErrorReason value name without its prefix, in lower snake case
+// (ERROR_REASON_ISSUER_FAILED → "issuer_failed") and whose `domain` is
+// "cards.v2". Clients branch on the reason, never on the message text.
+//
+// Creating methods take a client-chosen `request_id`; the same id is answered
+// with the same result (the Idempotency-Key header carries the same value
+// through the gateway).
+package cards.v2;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vibe/api/v1/api.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
+
+// Money is an amount in the currency's minor units (cents for USD).
+message Money {
+  int64 minor = 1;
+  // ISO 4217, upper case: "USD", "EUR".
+  string currency = 2;
+}
+
+// Decimal is an exact decimal number written as a string ("1.5", "0").
+// Used for percentages, where a float would round.
+message Decimal {
+  string value = 1;
+}
+
+// DepositFee is the platform's fee on a top-up of the balance: `percent` of
+// what arrives plus `fixed`, rounded half up to the cent, never more than
+// what arrived. The operator sets it per organisation.
+message DepositFee {
+  // "2.5" = 2.5 %; "0" = none.
+  Decimal percent = 1;
+  // USD.
+  Money fixed = 2;
+}
+
+// CustomerPrices are a PLATFORM organisation's prices beside the deposit
+// fee, set by the operator. Every one is zero until set.
+message CustomerPrices {
+  // Charged from the balance when a card is issued (USD).
+  Money card_fee = 1;
+  // Charged on every charge of a card: percent of it + fixed.
+  DepositFee txn_fee = 2;
+  // A percent of an operation the issuer converted from another currency.
+  Decimal fx_markup = 3;
+  // Charged on a withdrawal, beside what is paid out.
+  DepositFee withdraw_fee = 4;
+  // A month whose fees came to less is charged up to it once it is over
+  // (USD).
+  Money monthly_minimum = 5;
+}
+
+// Principal is whoever acts or is acted for: a person, a service (an API key
+// of the organisation), or the organisation itself — the owner of cards
+// nobody personally owns.
+message Principal {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_PERSON = 1;
+    KIND_SERVICE = 2;
+    KIND_ORG = 3;
+  }
+  Kind kind = 1;
+  // PERSON: the subject id; SERVICE: the key's principal id; ORG: the org id.
+  string id = 2;
+  // A name to show, filled by the server on output and ignored on input.
+  string label = 3;
+}
+
+// Right is what a share lets its recipient do with a card.
+enum Right {
+  RIGHT_UNSPECIFIED = 0;
+  // See the card in the list, its operations, and its number — with a reason,
+  // written to the journal.
+  RIGHT_VIEW = 1;
+  // Everything VIEW allows, plus use it somewhere (CardService.AddUsage),
+  // pause it and receive its 3DS codes.
+  RIGHT_USE = 2;
+  // Everything USE allows, plus issue new cards in the owner's name
+  // (CardService.Issue with `owner` = the owner). Only on a share of all of a
+  // person's cards with a person, given by that person or an administrator.
+  // Each such card is the owner's: their frame, their issuer, their spend.
+  RIGHT_ISSUE = 3;
+}
+
+enum CardStatus {
+  CARD_STATUS_UNSPECIFIED = 0;
+  // The issue intention is recorded and the issuer has not finished.
+  CARD_STATUS_CREATING = 1;
+  CARD_STATUS_ACTIVE = 2;
+  // Stopped. When the issuer cannot stop a card, PAUSED is the platform's own
+  // hold: the card is not handed out and not given details, and status_note
+  // says that the issuer still lets it spend.
+  CARD_STATUS_PAUSED = 3;
+  // The issuer did not show a usable number, expiry or CVV. The card is not
+  // handed out until an administrator resumes it.
+  CARD_STATUS_QUARANTINE = 4;
+  CARD_STATUS_CLOSED = 5;
+  // The issuer never finished issuing. Terminal, like CLOSED.
+  CARD_STATUS_FAILED = 6;
+}
+
+enum TxStatus {
+  TX_STATUS_UNSPECIFIED = 0;
+  TX_STATUS_PENDING = 1;
+  TX_STATUS_COMPLETED = 2;
+  TX_STATUS_DECLINED = 3;
+  TX_STATUS_REFUNDED = 4;
+}
+
+// Filter is the ONE card filter, the same in every method that selects cards
+// (List, Bulk, ListChanges, Spend.Query) and for every client — the app
+// and an integration ask the same question the same way: "cards labelled uk
+// and google, active, held by me". Every field narrows; nothing widens what
+// the caller may see. Empty fields do not filter.
+message Filter {
+  // Cards carrying ALL of these labels (names).
+  repeated string labels = 1;
+  // Principal ids; "me" is the caller.
+  repeated string owner = 2;
+  // 3 was holder: "my cards" is owner = me together with shared_with = me;
+  // "working" is in_use.
+  reserved 3;
+  reserved "holder";
+  repeated CardStatus status = 4;
+  // Cards shared with these principals (directly, by label or as "all of the
+  // owner's cards"). "me" is the caller.
+  repeated string shared_with = 5;
+  // Cards changed at or after this instant — what a client that pulls rather
+  // than subscribes keeps its copy fresh with.
+  google.protobuf.Timestamp updated_since = 6;
+  // Free text over the last four digits, the card's name, the owner's
+  // name, the card's note (Card.note) and the names of the places
+  // it stands in (Card.places).
+  string query = 7;
+  // Exactly these cards — a selection in a list.
+  repeated string card_ids = 8;
+  // Cards issued from these issuer accounts. Only meaningful when the
+  // organisation issues from its own accounts (IssueMode OWN).
+  repeated string issuer_account_ids = 9;
+  // Cards with a usage of this client application (Usage.app, as the client
+  // names itself) — "which cards work for my things?". The usage is live:
+  // a removed usage no longer selects its card.
+  string usage_app = 10;
+  // With usage_app: the card(s) working for this one thing of that client
+  // (Usage.external_id) — "which card pays for my account 812-…-4410?". An
+  // external id is the client's own and means nothing without its app, so
+  // this alone is refused (InvalidArgument).
+  string usage_external_id = 11;
+  // true: cards that stand in at least one place (Card.places_total > 0);
+  // false: cards that stand nowhere yet. Unset does not filter. Places are
+  // known only where the organisation connected a places adapter
+  // (ListResponse.places_connected); elsewhere every card stands nowhere.
+  optional bool has_places = 12;
+  // Cards with at least one place in one of these states — DEAD is «the
+  // place was switched off».
+  repeated PlaceState place_state = 13;
+  // true: cards with at least one live usage — working for something now
+  // (a removed usage no longer counts); false: cards with none. Unset does
+  // not filter.
+  optional bool in_use = 14;
+}
+
+// PlaceState is whether a place a card stands in can still charge it, as
+// the organisation's places adapter last said (it mirrors card.places.v1).
+enum PlaceState {
+  PLACE_STATE_UNSPECIFIED = 0;
+  // The place works: it can charge the card.
+  PLACE_STATE_ALIVE = 1;
+  // Switched off or closed: it will not charge the card again. (A place
+  // waiting for a debt to be paid from the card is ALIVE with
+  // PLACE_REASON_UNSETTLED.)
+  PLACE_STATE_DEAD = 2;
+  // Cannot be read now (lost access), or the data is more than a day old.
+  PLACE_STATE_UNKNOWN = 3;
+}
+
+// PlaceReason is why a place is in its state, as a code a client words in
+// its own language (it mirrors card.places.v1).
+enum PlaceReason {
+  // Nothing said: word the state alone.
+  PLACE_REASON_UNSPECIFIED = 0;
+  // The place's data is more than a day old (UNKNOWN).
+  PLACE_REASON_STALE = 1;
+  // The place was switched off or closed (DEAD).
+  PLACE_REASON_SWITCHED_OFF = 2;
+  // The place works but waits for a debt to be paid from the card (ALIVE).
+  PLACE_REASON_UNSETTLED = 3;
+  // The person the place is read through cannot be reached (UNKNOWN).
+  PLACE_REASON_PROFILE_UNAVAILABLE = 4;
+  // Access to the place no longer works (UNKNOWN).
+  PLACE_REASON_ACCESS_LOST = 5;
+  // The place is under the platform's review (UNKNOWN).
+  PLACE_REASON_UNDER_REVIEW = 6;
+}
+
+// PlaceLink is how certain it is that the card is the one in the place (it
+// mirrors card.places.v1).
+enum PlaceLink {
+  PLACE_LINK_UNSPECIFIED = 0;
+  // The place names this very card: a charge's reference was found in its
+  // billing, or a person confirmed it.
+  PLACE_LINK_EXACT = 1;
+  // Last four digits and expiry agree.
+  PLACE_LINK_LAST4_EXPIRY = 2;
+  // Only the last four digits agree.
+  PLACE_LINK_LAST4 = 3;
+}
+
+message PageRequest {
+  // 0 is the server default; the server caps it.
+  int32 page_size = 1;
+  // next_page_token of the previous page; empty for the first.
+  string page_token = 2;
+}
+
+message PageResponse {
+  // Empty on the last page.
+  string next_page_token = 1;
+  int32 total_count = 2;
+}
+
+message TimeRange {
+  google.protobuf.Timestamp from = 1;
+  // Exclusive.
+  google.protobuf.Timestamp to = 2;
+}
+
+// ErrorReason is what google.rpc.ErrorInfo.reason says, as described at the
+// top of this file. A new reason is an addition; a reason's meaning never
+// changes.
+enum ErrorReason {
+  option (vibe.api.v1.reasons) = true;
+
+  ERROR_REASON_UNSPECIFIED = 0;
+  // The card, share, label, rule or alert does not exist or is not visible to
+  // the caller (the two are not told apart).
+  ERROR_REASON_NOT_FOUND = 1 [(vibe.api.v1.reason) = {
+    code: CODE_NOT_FOUND
+    fix: "Check the id and that the card, share, label, rule or alert is visible to your role or key."
+  }];
+  // Visible, but the caller's role or right does not allow this action.
+  ERROR_REASON_NOT_ALLOWED = 2 [(vibe.api.v1.reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Ask an admin of the organisation to do it, or to give you the role or right it needs."
+  }];
+  // A limit — the card's, a rule's, a person's frame — does not allow it:
+  // the platform's own reason vibe.api.v1 limit_reached (PlatformReason),
+  // the same wire name it always had.
+  reserved 3;
+  reserved "ERROR_REASON_LIMIT_REACHED";
+  // The organisation's balance does not cover it (PLATFORM issue mode).
+  ERROR_REASON_INSUFFICIENT_BALANCE = 4 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Top up the organisation's balance or ask for a smaller limit."
+  }];
+  // The card's issuer cannot do this (no capability). The card's
+  // `capabilities` say so in advance; ErrorInfo.metadata["capability"] names
+  // the missing one.
+  ERROR_REASON_ISSUER_UNSUPPORTED = 5 [(vibe.api.v1.reason) = {
+    code: CODE_UNIMPLEMENTED
+    fix: "Check the card's capabilities before calling and use a card or BIN whose issuer can do it."
+  }];
+  // The issuer refused or did not answer. Retrying may help.
+  ERROR_REASON_ISSUER_FAILED = 6 [(vibe.api.v1.reason) = {
+    code: CODE_UNAVAILABLE
+    fix: "Retry the same request later; a creating call keeps its request_id, so a retry is safe."
+  }];
+  // The card is not ACTIVE (paused, quarantined, closed, still creating).
+  ERROR_REASON_CARD_NOT_ACTIVE = 7 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Resume the card or wait until it is ACTIVE, then retry."
+  }];
+  // Deprecated: holding a card is gone (2026-12-06); nothing answers it any
+  // more and the number is never reused.
+  ERROR_REASON_HELD_BY_OTHER = 8 [deprecated = true, (vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Retry; if it persists, ask the card's owner to share it with you with the USE right."
+  }];
+  // Using the card (a usage, its number, its 3DS code) needs it to be the
+  // caller's or shared with the caller with the USE right.
+  ERROR_REASON_NOT_SHARED_FOR_USE = 9 [(vibe.api.v1.reason) = {
+    code: CODE_PERMISSION_DENIED
+    fix: "Ask the card's owner to share it with you with the USE right."
+  }];
+  reserved 10;
+  reserved "ERROR_REASON_REASON_REQUIRED";
+  // The same person read the same card's number too recently; ErrorInfo
+  // metadata `retry_after_seconds` says when it may be read again.
+  ERROR_REASON_COOLDOWN = 11 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Read the card's number again after the seconds in retry_after_seconds."
+  }];
+  // The PAN ticket expired or was already redeemed.
+  ERROR_REASON_GRANT_SPENT = 12 [(vibe.api.v1.reason) = {
+    code: CODE_NOT_FOUND
+    fix: "Mint a new ticket with IssueGrant and redeem it once, within its lifetime."
+  }];
+  // The issuer's page for the card lacked a usable number, expiry or CVV; the
+  // card went to QUARANTINE.
+  ERROR_REASON_CARD_UNREADABLE = 13 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Ask an admin to check the card at the issuer and resume it from quarantine, or use another card."
+  }];
+  // The same request_id is still being processed; ask again later.
+  ERROR_REASON_IN_PROGRESS = 14 [(vibe.api.v1.reason) = {
+    code: CODE_ABORTED
+    fix: "Ask again later with the same request_id; do not start a new request."
+  }];
+  // The organisation's plan does not include this (own issuers, top-up).
+  ERROR_REASON_NOT_IN_PLAN = 15 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Switch the organisation's issue mode or change its plan in your account settings."
+  }];
+  // The top-up module is off, or its strategy does not allow a manual top-up.
+  ERROR_REASON_TOPUP_DISABLED = 16 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Set the top-up strategy to manual or threshold, then retry."
+  }];
+  // A label with this name already exists.
+  ERROR_REASON_LABEL_EXISTS = 17 [(vibe.api.v1.reason) = {
+    code: CODE_ALREADY_EXISTS
+    fix: "Use the existing label or pick another name."
+  }];
+  // The rule's parameters do not fit its kind.
+  ERROR_REASON_RULE_INVALID = 18 [(vibe.api.v1.reason) = {
+    code: CODE_INVALID_ARGUMENT
+    fix: "Fill the parameters the rule's kind needs: amount, window, count, countries, mcc or auto_limit."
+  }];
+  // 19 was no_holder_profile: a card is presented without holder data now.
+  reserved 19;
+  reserved "ERROR_REASON_NO_HOLDER_PROFILE";
+  // Archiving holder data a BIN or account still resolves to.
+  ERROR_REASON_PROFILE_IN_USE = 20 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Point the BINs and accounts that use the profile at another one, or pick another default, then archive it."
+  }];
+  // Top-ups by invoice are not open on this platform right now.
+  ERROR_REASON_DEPOSITS_NOT_OPEN = 21 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Top up by bank transfer with the deposit code, or contact your manager."
+  }];
+  // Every exact amount near the one asked is held by another open top-up,
+  // so a transfer could not tell whose it is.
+  ERROR_REASON_DEPOSIT_AMOUNT_BUSY = 22 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Change the amount by a few cents and ask again."
+  }];
+  // The payment service that prepares the top-up's details did not answer.
+  ERROR_REASON_PAYMENTS_UNAVAILABLE = 23 [(vibe.api.v1.reason) = {
+    code: CODE_UNAVAILABLE
+    fix: "Try again in a couple of minutes."
+  }];
+  // The filter or the page token cannot be read: an id that is not one, a
+  // usage_external_id without its usage_app, a page token this service did
+  // not give.
+  ERROR_REASON_INVALID_FILTER = 24 [(vibe.api.v1.reason) = {
+    code: CODE_INVALID_ARGUMENT
+    fix: "Send ids as this API returned them, usage_external_id only with usage_app, and next_page_token unchanged."
+  }];
+  // The way of paying asked (CreateDeposit.method, QuoteDeposit.method) is
+  // not taken right now.
+  ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE = 25 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Pick one of ListDepositMethods (USDT is always the first)."
+  }];
+  // No fresh market rate for a floating method (TRX) now, so no amount can
+  // be quoted.
+  ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE = 26 [(vibe.api.v1.reason) = {
+    code: CODE_UNAVAILABLE
+    fix: "Pay in USDT, or ask again in a few minutes."
+  }];
+  // The top-up's transfer is already on its way or it is closed: how it is
+  // paid can no longer change.
+  ERROR_REASON_DEPOSIT_NOT_QUOTABLE = 27 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Wait for the transfer to be credited, or open a new top-up."
+  }];
+  // The account for top-up cards cannot pay this card's first deposit (or
+  // its move). Nothing was bought.
+  ERROR_REASON_TOPUP_ACCOUNT_EMPTY = 28 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Top up the account for top-up cards, or issue from a BIN with a limit, then retry."
+  }];
+  // The card already has a money move under way (a top-up, a withdrawal or
+  // its close); a second one does not start.
+  ERROR_REASON_TOPUP_MOVE_OPEN = 29 [(vibe.api.v1.reason) = {
+    code: CODE_ABORTED
+    fix: "Wait a minute for the move to finish, then retry."
+  }];
+  // An exclusive CardService.AddUsage found the card already working for
+  // another thing (a live usage of another app or external id).
+  ERROR_REASON_CARD_IN_USE = 30 [(vibe.api.v1.reason) = {
+    code: CODE_FAILED_PRECONDITION
+    fix: "Pick another card, or remove the card's other usage first (CardService.RemoveUsage)."
+  }];
+}
+
+// OpeningQuestionnaire is what a self-serve customer tells the platform's
+// operator when it asks to be opened (IssuingService.RequestOpening): who it
+// is and how it advertises. The operator reads it on «Клиенты платформы».
+message OpeningQuestionnaire {
+  // The company or brand name.
+  string company = 1 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  // The website, or the advertising niche when there is no site.
+  string website = 2 [(buf.validate.field).string = {min_len: 1, max_len: 300}];
+  // The contact in Telegram: @username or a t.me link.
+  string telegram = 3 [(buf.validate.field).string = {min_len: 2, max_len: 64}];
+  // The expected advertising spend a month.
+  MonthlySpend monthly_spend = 4 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  // Where the traffic comes from; at least one.
+  repeated TrafficSource traffic_sources = 5 [(buf.validate.field).repeated = {min_items: 1, max_items: 4, unique: true}];
+  // The other sources in words, when TRAFFIC_SOURCE_OTHER is among them.
+  string traffic_other = 6 [(buf.validate.field).string.max_len = 200];
+  // The countries the ads run in (GEO), as the customer names them; at least one.
+  repeated string geos = 7 [(buf.validate.field).repeated = {min_items: 1, max_items: 40, items: {string: {min_len: 1, max_len: 60}}}];
+}
+
+// MonthlySpend is a range of the expected advertising spend a month, USD.
+enum MonthlySpend {
+  // Not said.
+  MONTHLY_SPEND_UNSPECIFIED = 0;
+  // Up to $10 000.
+  MONTHLY_SPEND_UNDER_10K = 1;
+  // $10 000 – $50 000.
+  MONTHLY_SPEND_10K_50K = 2;
+  // $50 000 – $200 000.
+  MONTHLY_SPEND_50K_200K = 3;
+  // Over $200 000.
+  MONTHLY_SPEND_OVER_200K = 4;
+}
+
+// TrafficSource is an advertising network the customer buys traffic in.
+enum TrafficSource {
+  // Not said.
+  TRAFFIC_SOURCE_UNSPECIFIED = 0;
+  // Meta: Facebook, Instagram.
+  TRAFFIC_SOURCE_META = 1;
+  // Google Ads.
+  TRAFFIC_SOURCE_GOOGLE = 2;
+  // TikTok Ads.
+  TRAFFIC_SOURCE_TIKTOK = 3;
+  // Another network (traffic_other names it).
+  TRAFFIC_SOURCE_OTHER = 4;
+}
