@@ -151,7 +151,7 @@ type Limits struct {
 // Holding is who has a card and since when.
 //
 // Deprecated: holding goes away. A card is used by its owner and the people
-// it is shared with for USE; where it works is its usages (AddUsage, Claim).
+// it is shared with for USE; where it works is its usages (AddUsage, ClaimFirst).
 type Holding struct {
 	Holder Principal `json:"holder"`
 	// Who put the card in the holder's hands.

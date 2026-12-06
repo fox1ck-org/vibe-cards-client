@@ -124,7 +124,8 @@ var (
 	ErrIssuerUnsupported   = reasonErr(ReasonIssuerUnsupported, "the card's issuer cannot do this")
 	ErrIssuerFailed        = reasonErr(ReasonIssuerFailed, "the issuer refused or did not answer; retrying may help")
 	ErrCardNotActive       = reasonErr(ReasonCardNotActive, "the card is not active")
-	// Deprecated: holding goes away; Claim answers ErrCardInUse.
+	// Deprecated: holding goes away; an exclusive AddUsage answers
+	// ErrCardInUse.
 	ErrHeldByOther     = reasonErr(ReasonHeldByOther, "somebody else holds the card")
 	ErrNotSharedForUse = reasonErr(ReasonNotSharedForUse, "the card is not the holder's and not shared with them for use")
 	ErrCooldown        = reasonErr(ReasonCooldown, "the same person read this card's number too recently")
@@ -143,7 +144,8 @@ var (
 	ErrLabelExists   = reasonErr(ReasonLabelExists, "a label with this name already exists")
 	ErrRuleInvalid   = reasonErr(ReasonRuleInvalid, "the rule's parameters do not fit its kind")
 	ErrProfileInUse  = reasonErr(ReasonProfileInUse, "the holder data is still in use")
-	// ErrCardInUse: an exclusive claim (Claim, ClaimFirst) found the card
+	// ErrCardInUse: an exclusive claim (AddUsage with
+	// Exclusive, ClaimFirst) found the card
 	// already working for another thing — pick another card, or remove that
 	// usage first.
 	ErrCardInUse = reasonErr(ReasonCardInUse, "the card already works for something else")

@@ -556,15 +556,15 @@ func TestClaimUsePresentConfirmRelease(t *testing.T) {
 			t.Fatalf("usage %+v", u)
 		}
 		// The same thing again is not a conflict; another thing is.
-		if _, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "d", Usage: usage}); err != nil {
+		if _, err := client.AddUsage(ctx, vibecards.AddUsageInput{CardID: "d", Usage: usage, Exclusive: true}); err != nil {
 			t.Fatalf("the same claim again: %v", err)
 		}
 		other := vibecards.Usage{App: "vibe-accounts", ExternalID: "acc-2"}
-		if _, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "d", Usage: other}); !errors.Is(err, vibecards.ErrCardInUse) {
+		if _, err := client.AddUsage(ctx, vibecards.AddUsageInput{CardID: "d", Usage: other, Exclusive: true}); !errors.Is(err, vibecards.ErrCardInUse) {
 			t.Fatalf("a second thing: %v", err)
 		}
 		// Without exclusive the card may work for several things.
-		if card, err = client.AddUsage(ctx, "d", other); err != nil || len(card.Usages) != 2 {
+		if card, err = client.AddUsage(ctx, vibecards.AddUsageInput{CardID: "d", Usage: other}); err != nil || len(card.Usages) != 2 {
 			t.Fatalf("AddUsage %+v %v", card, err)
 		}
 		if card, err = client.RemoveUsage(ctx, "d", other.App, other.ExternalID, "moved"); err != nil || len(card.Usages) != 1 {
@@ -630,7 +630,7 @@ func TestClaimUsePresentConfirmRelease(t *testing.T) {
 		if _, err := client.IssueGrant(vibecards.WithToken(context.Background(), "person-jwt"), card.ID, &usage); !errors.Is(err, vibecards.ErrNotAllowed) {
 			t.Fatalf("person grant: %v", err)
 		}
-		if _, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "nope", Usage: usage}); !errors.Is(err, vibecards.ErrNotFound) {
+		if _, err := client.AddUsage(ctx, vibecards.AddUsageInput{CardID: "nope", Usage: usage, Exclusive: true}); !errors.Is(err, vibecards.ErrNotFound) {
 			t.Fatalf("unknown card: %v", err)
 		}
 	})
@@ -771,10 +771,10 @@ func TestRequestsAreStrictProtoJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Take with every field: %v", err)
 	}
-	_, err = client.Claim(context.Background(), vibecards.ClaimInput{CardID: "c", Limits: &vibecards.Limits{Total: ptr(vibecards.USD(100))},
+	_, err = client.AddUsage(context.Background(), vibecards.AddUsageInput{CardID: "c", Exclusive: true, Limits: &vibecards.Limits{Total: ptr(vibecards.USD(100))},
 		Usage: vibecards.Usage{App: "x", ExternalID: "y", URL: "u", Label: "l", Operator: ptr(vibecards.Person("sub-1"))}})
 	if err != nil {
-		t.Fatalf("Claim with every field: %v", err)
+		t.Fatalf("AddUsage with every field: %v", err)
 	}
 	// The same server refuses an unknown field, so the check above is real.
 	raw, _ := json.Marshal(map[string]any{"cardId": "d", "nonsense": 1})
@@ -922,12 +922,12 @@ func TestEveryMethodSpeaksTheProto(t *testing.T) {
 			"RemoveUsage": func() error { _, err := client.RemoveUsage(ctx, "d", "app", "ext", "r"); return err },
 			"SetNote":     func() error { _, err := client.SetNote(ctx, "d", "BM is not created"); return err },
 			"AddUsage": func() error {
-				_, err := client.AddUsage(ctx, "d", vibecards.Usage{App: "a", ExternalID: "e", URL: "u", Label: "l",
-					Operator: ptr(vibecards.Person("sub")), AddedBy: ptr(vibecards.Person("ignored")), AddedAt: &since})
+				_, err := client.AddUsage(ctx, vibecards.AddUsageInput{CardID: "d", Usage: vibecards.Usage{App: "a", ExternalID: "e", URL: "u", Label: "l",
+					Operator: ptr(vibecards.Person("sub")), AddedBy: ptr(vibecards.Person("ignored")), AddedAt: &since}})
 				return err
 			},
-			"Claim": func() error {
-				_, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "d", Limits: limits,
+			"AddUsageExclusive": func() error {
+				_, err := client.AddUsage(ctx, vibecards.AddUsageInput{CardID: "d", Exclusive: true, Limits: limits,
 					Usage: vibecards.Usage{App: "a", ExternalID: "e", URL: "u", Label: "l", Operator: ptr(vibecards.Person("sub")),
 						OnBehalfOf: ptr(vibecards.Person("ignored"))}})
 				return err

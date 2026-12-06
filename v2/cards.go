@@ -31,8 +31,8 @@ type IssueInput struct {
 	HolderProfileID string `json:"holderProfileId,omitempty"`
 	// Put the cards straight into the owner's hands.
 	//
-	// Deprecated: holding goes away; a new card is its owner's — Claim it
-	// for the thing it pays for.
+	// Deprecated: holding goes away; a new card is its owner's — AddUsage
+	// (Exclusive) claims it for the thing it pays for.
 	Take bool `json:"take,omitempty"`
 	// Frame the owner on their first card; see OwnerFrame.
 	OwnerFrame *OwnerFrame `json:"ownerFrame,omitempty"`

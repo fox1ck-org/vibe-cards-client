@@ -34,7 +34,7 @@ type TakeInput struct {
 // holder's own or shared with them for USE (ErrNotSharedForUse). Taking a
 // card the holder already holds changes nothing and is not an error.
 //
-// Deprecated: holding goes away. Claim (or AddUsage) records where a card
+// Deprecated: holding goes away. AddUsage (Exclusive claims) records where a card
 // works without taking it.
 func (c *Client) Take(ctx context.Context, in TakeInput) (*Card, error) {
 	var out cardResponse

@@ -4,12 +4,12 @@
 // is, who it is shared with, where it is used and where it stands. There are
 // no pools, no "free cards" to draw and no holder any more:
 //
-//   - Claim records that a card works for one thing (an exclusive usage);
-//     it is refused with ErrCardInUse when the card works for another.
-//     "Any free card labelled uk" is List with that filter and InUse false,
-//     then Claim of the one picked — ClaimFirst does exactly that and moves
-//     to the next card when another claim won the race. AddUsage records a
-//     usage without claiming; RemoveUsage forgets one. Usages are four opaque
+//   - AddUsage records that a card works for a thing; with Exclusive it
+//     claims the card for that one thing and is refused with ErrCardInUse
+//     when the card works for another. "Any free card labelled uk" is List
+//     with that filter and InUse false, then an exclusive AddUsage of the one
+//     picked — ClaimFirst does exactly that and moves to the next card when
+//     another claim won the race. RemoveUsage forgets one. Usages are four opaque
 //     strings the client chooses (app, external id, url, label) and the
 //     operator who runs the thing.
 //   - Card.Places is where the card stands (from the organisation's places

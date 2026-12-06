@@ -5,12 +5,24 @@ import (
 	"fmt"
 )
 
-// addUsageRequest is cards.v2.CardServiceAddUsageRequest.
-type addUsageRequest struct {
-	CardID    string  `json:"cardId"`
-	Usage     Usage   `json:"usage"`
-	Exclusive bool    `json:"exclusive,omitempty"`
-	Limits    *Limits `json:"limits,omitempty"`
+// AddUsageInput records where a card works (CardService.AddUsage).
+type AddUsageInput struct {
+	CardID string `json:"cardId"`
+	// Where the card works: App and ExternalID are required; Operator names
+	// who runs the thing (a person names only themselves; a service or an
+	// admin names anyone). What the server fills (AddedBy, AddedAt,
+	// OnBehalfOf) is not sent.
+	Usage Usage `json:"usage"`
+	// Claim the card for this one thing: refused with ErrCardInUse when the
+	// card already has a live usage of another (app, external id). The same
+	// usage again is not a conflict. Of two exclusive claims of one card
+	// exactly one wins — vibe-cards checks and writes under the card's lock.
+	// False: the card may work for several things at once.
+	Exclusive bool `json:"exclusive,omitempty"`
+	// Sets the issuer's limits together with the usage, each only when given
+	// (nil fields keep the card's). Held to the caller's frame as Update's
+	// limits are; refused before anything is recorded.
+	Limits *Limits `json:"limits,omitempty"`
 }
 
 // clientUsage keeps what the client says about a usage and drops what the
@@ -19,7 +31,12 @@ func clientUsage(u Usage) Usage {
 	return Usage{App: u.App, ExternalID: u.ExternalID, URL: u.URL, Label: u.Label, Operator: u.Operator}
 }
 
-func (c *Client) addUsage(ctx context.Context, in addUsageRequest) (*Card, error) {
+// AddUsage records where the card works — the client's thing it pays for.
+// The card stays its owner's; its owner, an admin and the people it is
+// shared with for USE (or a service acting for one of them) may add a usage.
+// Idempotent by (card, app, external id): adding the same usage again
+// updates its url, label and operator.
+func (c *Client) AddUsage(ctx context.Context, in AddUsageInput) (*Card, error) {
 	in.Usage = clientUsage(in.Usage)
 	var out cardResponse
 	if err := c.call(ctx, cardService+"AddUsage", in, &out, false); err != nil {
@@ -28,39 +45,8 @@ func (c *Client) addUsage(ctx context.Context, in addUsageRequest) (*Card, error
 	return out.Card, nil
 }
 
-// AddUsage records where the card works — the client's thing it pays for —
-// without claiming it: the card may work for several things at once. The
-// card stays its owner's; its owner, an admin and the people it is shared
-// with for USE (or a service acting for one of them) may add a usage.
-// Idempotent by (card, app, external id): adding the same usage again
-// updates its url, label and operator.
-func (c *Client) AddUsage(ctx context.Context, cardID string, u Usage) (*Card, error) {
-	return c.addUsage(ctx, addUsageRequest{CardID: cardID, Usage: u})
-}
-
-// ClaimInput claims one card for one thing.
-type ClaimInput struct {
-	CardID string
-	// Where the card will work: App and ExternalID are required; Operator
-	// names who runs the thing (a person names only themselves; a service or
-	// an admin names anyone).
-	Usage Usage
-	// Sets the issuer's limits together with the usage, each only when given
-	// (nil fields keep the card's). Held to the caller's frame as Update's
-	// limits are; refused before anything is recorded.
-	Limits *Limits
-}
-
-// Claim records the usage exclusively: it is refused with ErrCardInUse when
-// the card already works for another thing (a live usage of another app or
-// external id). The same usage again is not a conflict. Of two claims of one
-// card exactly one wins — vibe-cards checks and writes under the card's lock.
-func (c *Client) Claim(ctx context.Context, in ClaimInput) (*Card, error) {
-	return c.addUsage(ctx, addUsageRequest{CardID: in.CardID, Usage: in.Usage, Exclusive: true, Limits: in.Limits})
-}
-
 // ClaimFirstInput is "any free card like this": the filter picks the
-// candidates, the rest is what Claim records.
+// candidates, the rest is what the exclusive AddUsage records.
 type ClaimFirstInput struct {
 	// Narrows the candidates. InUse is forced to false; Status defaults to
 	// ACTIVE. Filters run with the CALLER's visibility — under WithOnBehalf,
@@ -81,7 +67,7 @@ type ClaimFirstInput struct {
 var claimSkippable = []error{ErrCardInUse, ErrCardNotActive, ErrNotFound, ErrNotSharedForUse}
 
 // ClaimFirst lists the free cards (no live usage) that match the filter and
-// claims the first one it can, moving to the next when another claim won
+// claims the first one it can (AddUsage, Exclusive), moving to the next when another claim won
 // the race (ErrCardInUse) or the card stopped being usable. It answers
 // ErrNoCardAvailable when none could be claimed; any other refusal stops it.
 func (c *Client) ClaimFirst(ctx context.Context, in ClaimFirstInput) (*Card, error) {
@@ -110,7 +96,7 @@ func (c *Client) ClaimFirst(ctx context.Context, in ClaimFirstInput) (*Card, err
 				return nil, fmt.Errorf("%w: %d candidates tried", ErrNoCardAvailable, tried)
 			}
 			tried++
-			card, err := c.Claim(ctx, ClaimInput{CardID: list.Cards[i].ID, Usage: in.Usage, Limits: in.Limits})
+			card, err := c.AddUsage(ctx, AddUsageInput{CardID: list.Cards[i].ID, Usage: in.Usage, Exclusive: true, Limits: in.Limits})
 			if err == nil {
 				return card, nil
 			}

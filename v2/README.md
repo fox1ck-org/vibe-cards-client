@@ -19,13 +19,13 @@ The repository root contains no Go module. Import this `/v2` module.
 
 A card has an owner, labels, a note, the places it stands in, and usages
 (where it works). Who may use a card is its owner and the people it is shared
-with for USE; nobody "holds" it. You **Claim** a card for one thing — an
-exclusive usage, refused with `ErrCardInUse` when the card already works for
-another — and **RemoveUsage** when that thing is done; the card stays its
-owner's. "Any free card labelled uk" is `List{labels: [uk], in_use: false}`
-and a Claim of the one picked — `ClaimFirst` does that and moves on when
-another claim won the race. `AddUsage` records a usage without claiming (a
-card that works for several things at once).
+with for USE; nobody "holds" it. **AddUsage** with `Exclusive` claims a card
+for one thing — refused with `ErrCardInUse` when the card already works for
+another — and **RemoveUsage** forgets it when that thing is done; the card
+stays its owner's. "Any free card labelled uk" is `List{labels: [uk],
+in_use: false}` and an exclusive AddUsage of the one picked — `ClaimFirst`
+does that and moves on when another claim won the race. Without `Exclusive`
+a card works for several things at once.
 
 Holding (`Take`, `TakeFirst`, `Return`, `Transfer`, `Card.Holder`, `Held`,
 `HeldBy`, `Filter.Holder`) is **deprecated**: vibe-cards keeps serving it
@@ -52,7 +52,7 @@ card, err := cards.ClaimFirst(ctx, vibecards.ClaimFirstInput{
 switch {
 case errors.Is(err, vibecards.ErrNoCardAvailable):
     // Nothing matching is free: issue one (cards.Issue — costs a fee), then
-    // cards.Claim it.
+    // AddUsage{Exclusive: true} it.
 case err != nil:
     return err
 }
@@ -169,7 +169,7 @@ if res.Background() {
 ## What is covered
 
 Card (Issue, Get, List, Update, Pause, Resume, Close, Bulk, GetBulkOperation,
-RevealNumber, ListChanges, SetNote, AddUsage, Claim, ClaimFirst, RemoveUsage),
+RevealNumber, ListChanges, SetNote, AddUsage, ClaimFirst, RemoveUsage),
 Label (ListLabels), Share (Share, Unshare, ListShares), Pan (IssueGrant,
 Redeem, CardDetails, WaitThreeDS), Spend (Query), Issuing (TopUp — money to a
 person's account at the issuer; raising one card's limit is `Update` with
