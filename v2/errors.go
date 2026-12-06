@@ -34,6 +34,18 @@ const (
 	ReasonLabelExists         Reason = "label_exists"
 	ReasonRuleInvalid         Reason = "rule_invalid"
 	ReasonProfileInUse        Reason = "profile_in_use"
+	// Deposits and top-up (the cards console's money; listed so every
+	// reason has its error).
+	ReasonDepositsNotOpen          Reason = "deposits_not_open"
+	ReasonDepositAmountBusy        Reason = "deposit_amount_busy"
+	ReasonPaymentsUnavailable      Reason = "payments_unavailable"
+	ReasonInvalidFilter            Reason = "invalid_filter"
+	ReasonDepositMethodUnavailable Reason = "deposit_method_unavailable"
+	ReasonDepositRateUnavailable   Reason = "deposit_rate_unavailable"
+	ReasonDepositNotQuotable       Reason = "deposit_not_quotable"
+	ReasonTopUpAccountEmpty        Reason = "topup_account_empty"
+	ReasonTopUpMoveOpen            Reason = "topup_move_open"
+	ReasonCardInUse                Reason = "card_in_use"
 )
 
 const (
@@ -112,9 +124,10 @@ var (
 	ErrIssuerUnsupported   = reasonErr(ReasonIssuerUnsupported, "the card's issuer cannot do this")
 	ErrIssuerFailed        = reasonErr(ReasonIssuerFailed, "the issuer refused or did not answer; retrying may help")
 	ErrCardNotActive       = reasonErr(ReasonCardNotActive, "the card is not active")
-	ErrHeldByOther         = reasonErr(ReasonHeldByOther, "somebody else holds the card")
-	ErrNotSharedForUse     = reasonErr(ReasonNotSharedForUse, "the card is not the holder's and not shared with them for use")
-	ErrCooldown            = reasonErr(ReasonCooldown, "the same person read this card's number too recently")
+	// Deprecated: holding goes away; Claim answers ErrCardInUse.
+	ErrHeldByOther     = reasonErr(ReasonHeldByOther, "somebody else holds the card")
+	ErrNotSharedForUse = reasonErr(ReasonNotSharedForUse, "the card is not the holder's and not shared with them for use")
+	ErrCooldown        = reasonErr(ReasonCooldown, "the same person read this card's number too recently")
 	// ErrGrantSpent covers an unknown, expired and already-redeemed ticket
 	// alike: telling them apart would tell a prober which tokens exist.
 	ErrGrantSpent = reasonErr(ReasonGrantSpent, "the pan ticket expired or was already redeemed")
@@ -130,6 +143,20 @@ var (
 	ErrLabelExists   = reasonErr(ReasonLabelExists, "a label with this name already exists")
 	ErrRuleInvalid   = reasonErr(ReasonRuleInvalid, "the rule's parameters do not fit its kind")
 	ErrProfileInUse  = reasonErr(ReasonProfileInUse, "the holder data is still in use")
+	// ErrCardInUse: an exclusive claim (Claim, ClaimFirst) found the card
+	// already working for another thing — pick another card, or remove that
+	// usage first.
+	ErrCardInUse = reasonErr(ReasonCardInUse, "the card already works for something else")
+
+	ErrDepositsNotOpen          = reasonErr(ReasonDepositsNotOpen, "top-ups by invoice are not open right now")
+	ErrDepositAmountBusy        = reasonErr(ReasonDepositAmountBusy, "every exact amount near this one is held by another open top-up")
+	ErrPaymentsUnavailable      = reasonErr(ReasonPaymentsUnavailable, "the payment service did not answer")
+	ErrInvalidFilter            = reasonErr(ReasonInvalidFilter, "the filter or page token cannot be read")
+	ErrDepositMethodUnavailable = reasonErr(ReasonDepositMethodUnavailable, "this way of paying is not taken right now")
+	ErrDepositRateUnavailable   = reasonErr(ReasonDepositRateUnavailable, "no fresh market rate to quote the amount")
+	ErrDepositNotQuotable       = reasonErr(ReasonDepositNotQuotable, "the top-up is already paid or closed: how it is paid cannot change")
+	ErrTopUpAccountEmpty        = reasonErr(ReasonTopUpAccountEmpty, "the account for top-up cards cannot pay this")
+	ErrTopUpMoveOpen            = reasonErr(ReasonTopUpMoveOpen, "the card already has a money move under way")
 )
 
 // Errors without a reason: transport-level answers and the client's own.
@@ -141,8 +168,9 @@ var (
 	ErrPermissionDenied = sentinel{code: "permission_denied", text: "vibe-cards denied the call"}
 	// ErrNotConfigured: a nil Client, or a call with no credential.
 	ErrNotConfigured = errors.New("vibe-cards client is not configured")
-	// ErrNoCardAvailable: TakeFirst found no card it could take.
-	ErrNoCardAvailable = errors.New("no card matching the filter could be taken")
+	// ErrNoCardAvailable: ClaimFirst (or TakeFirst) found no card it could
+	// claim.
+	ErrNoCardAvailable = errors.New("no free card matching the filter could be claimed")
 )
 
 // ReasonOf is the ErrorInfo reason of err, or "" when err is not a refusal

@@ -27,7 +27,9 @@ type Label struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Cards the caller can see that carry it.
-	CardCount     int32 `protobuf:"varint,3,opt,name=card_count,json=cardCount,proto3" json:"card_count,omitempty"`
+	CardCount int32 `protobuf:"varint,3,opt,name=card_count,json=cardCount,proto3" json:"card_count,omitempty"`
+	// 1…8: chart-1 … chart-8 of the design kit.
+	Color         int32 `protobuf:"varint,4,opt,name=color,proto3" json:"color,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -79,6 +81,13 @@ func (x *Label) GetName() string {
 func (x *Label) GetCardCount() int32 {
 	if x != nil {
 		return x.CardCount
+	}
+	return 0
+}
+
+func (x *Label) GetColor() int32 {
+	if x != nil {
+		return x.Color
 	}
 	return 0
 }
@@ -164,8 +173,10 @@ func (x *ListLabelsResponse) GetLabels() []*Label {
 }
 
 type CreateLabelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 1…8; 0 lets the server pick the least used.
+	Color         int32 `protobuf:"varint,2,opt,name=color,proto3" json:"color,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -205,6 +216,13 @@ func (x *CreateLabelRequest) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *CreateLabelRequest) GetColor() int32 {
+	if x != nil {
+		return x.Color
+	}
+	return 0
 }
 
 type CreateLabelResponse struct {
@@ -427,21 +445,119 @@ func (*DeleteLabelResponse) Descriptor() ([]byte, []int) {
 	return file_cards_v2_label_proto_rawDescGZIP(), []int{8}
 }
 
+type RecolorLabelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Color         int32                  `protobuf:"varint,2,opt,name=color,proto3" json:"color,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecolorLabelRequest) Reset() {
+	*x = RecolorLabelRequest{}
+	mi := &file_cards_v2_label_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecolorLabelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecolorLabelRequest) ProtoMessage() {}
+
+func (x *RecolorLabelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cards_v2_label_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecolorLabelRequest.ProtoReflect.Descriptor instead.
+func (*RecolorLabelRequest) Descriptor() ([]byte, []int) {
+	return file_cards_v2_label_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RecolorLabelRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecolorLabelRequest) GetColor() int32 {
+	if x != nil {
+		return x.Color
+	}
+	return 0
+}
+
+type RecolorLabelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Label         *Label                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecolorLabelResponse) Reset() {
+	*x = RecolorLabelResponse{}
+	mi := &file_cards_v2_label_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecolorLabelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecolorLabelResponse) ProtoMessage() {}
+
+func (x *RecolorLabelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cards_v2_label_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecolorLabelResponse.ProtoReflect.Descriptor instead.
+func (*RecolorLabelResponse) Descriptor() ([]byte, []int) {
+	return file_cards_v2_label_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RecolorLabelResponse) GetLabel() *Label {
+	if x != nil {
+		return x.Label
+	}
+	return nil
+}
+
 var File_cards_v2_label_proto protoreflect.FileDescriptor
 
 const file_cards_v2_label_proto_rawDesc = "" +
 	"\n" +
-	"\x14cards/v2/label.proto\x12\bcards.v2\x1a\x1bbuf/validate/validate.proto\"J\n" +
+	"\x14cards/v2/label.proto\x12\bcards.v2\x1a\x1bbuf/validate/validate.proto\"`\n" +
 	"\x05Label\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
-	"card_count\x18\x03 \x01(\x05R\tcardCount\"\x13\n" +
+	"card_count\x18\x03 \x01(\x05R\tcardCount\x12\x14\n" +
+	"\x05color\x18\x04 \x01(\x05R\x05color\"\x13\n" +
 	"\x11ListLabelsRequest\"=\n" +
 	"\x12ListLabelsResponse\x12'\n" +
-	"\x06labels\x18\x01 \x03(\v2\x0f.cards.v2.LabelR\x06labels\"3\n" +
+	"\x06labels\x18\x01 \x03(\v2\x0f.cards.v2.LabelR\x06labels\"T\n" +
 	"\x12CreateLabelRequest\x12\x1d\n" +
-	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\"<\n" +
+	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x12\x1f\n" +
+	"\x05color\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\b(\x00R\x05color\"<\n" +
 	"\x13CreateLabelResponse\x12%\n" +
 	"\x05label\x18\x01 \x01(\v2\x0f.cards.v2.LabelR\x05label\"L\n" +
 	"\x12RenameLabelRequest\x12\x17\n" +
@@ -451,13 +567,19 @@ const file_cards_v2_label_proto_rawDesc = "" +
 	"\x05label\x18\x01 \x01(\v2\x0f.cards.v2.LabelR\x05label\"-\n" +
 	"\x12DeleteLabelRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\"\x15\n" +
-	"\x13DeleteLabelResponse2\xbb\x02\n" +
+	"\x13DeleteLabelResponse\"O\n" +
+	"\x13RecolorLabelRequest\x12\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x1f\n" +
+	"\x05color\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\b(\x01R\x05color\"=\n" +
+	"\x14RecolorLabelResponse\x12%\n" +
+	"\x05label\x18\x01 \x01(\v2\x0f.cards.v2.LabelR\x05label2\x8a\x03\n" +
 	"\fLabelService\x12G\n" +
 	"\n" +
 	"ListLabels\x12\x1b.cards.v2.ListLabelsRequest\x1a\x1c.cards.v2.ListLabelsResponse\x12J\n" +
 	"\vCreateLabel\x12\x1c.cards.v2.CreateLabelRequest\x1a\x1d.cards.v2.CreateLabelResponse\x12J\n" +
 	"\vRenameLabel\x12\x1c.cards.v2.RenameLabelRequest\x1a\x1d.cards.v2.RenameLabelResponse\x12J\n" +
-	"\vDeleteLabel\x12\x1c.cards.v2.DeleteLabelRequest\x1a\x1d.cards.v2.DeleteLabelResponseB\xa8\x01\n" +
+	"\vDeleteLabel\x12\x1c.cards.v2.DeleteLabelRequest\x1a\x1d.cards.v2.DeleteLabelResponse\x12M\n" +
+	"\fRecolorLabel\x12\x1d.cards.v2.RecolorLabelRequest\x1a\x1e.cards.v2.RecolorLabelResponseB\xa8\x01\n" +
 	"\fcom.cards.v2B\n" +
 	"LabelProtoP\x01ZKgithub.com/fox1ck-org/vibe-cards-client/v2/conformance/gen/cards/v2;cardsv2\xa2\x02\x03CXX\xaa\x02\bCards.V2\xca\x02\bCards\\V2\xe2\x02\x14Cards\\V2\\GPBMetadata\xea\x02\tCards::V2b\x06proto3"
 
@@ -473,35 +595,40 @@ func file_cards_v2_label_proto_rawDescGZIP() []byte {
 	return file_cards_v2_label_proto_rawDescData
 }
 
-var file_cards_v2_label_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_cards_v2_label_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_cards_v2_label_proto_goTypes = []any{
-	(*Label)(nil),               // 0: cards.v2.Label
-	(*ListLabelsRequest)(nil),   // 1: cards.v2.ListLabelsRequest
-	(*ListLabelsResponse)(nil),  // 2: cards.v2.ListLabelsResponse
-	(*CreateLabelRequest)(nil),  // 3: cards.v2.CreateLabelRequest
-	(*CreateLabelResponse)(nil), // 4: cards.v2.CreateLabelResponse
-	(*RenameLabelRequest)(nil),  // 5: cards.v2.RenameLabelRequest
-	(*RenameLabelResponse)(nil), // 6: cards.v2.RenameLabelResponse
-	(*DeleteLabelRequest)(nil),  // 7: cards.v2.DeleteLabelRequest
-	(*DeleteLabelResponse)(nil), // 8: cards.v2.DeleteLabelResponse
+	(*Label)(nil),                // 0: cards.v2.Label
+	(*ListLabelsRequest)(nil),    // 1: cards.v2.ListLabelsRequest
+	(*ListLabelsResponse)(nil),   // 2: cards.v2.ListLabelsResponse
+	(*CreateLabelRequest)(nil),   // 3: cards.v2.CreateLabelRequest
+	(*CreateLabelResponse)(nil),  // 4: cards.v2.CreateLabelResponse
+	(*RenameLabelRequest)(nil),   // 5: cards.v2.RenameLabelRequest
+	(*RenameLabelResponse)(nil),  // 6: cards.v2.RenameLabelResponse
+	(*DeleteLabelRequest)(nil),   // 7: cards.v2.DeleteLabelRequest
+	(*DeleteLabelResponse)(nil),  // 8: cards.v2.DeleteLabelResponse
+	(*RecolorLabelRequest)(nil),  // 9: cards.v2.RecolorLabelRequest
+	(*RecolorLabelResponse)(nil), // 10: cards.v2.RecolorLabelResponse
 }
 var file_cards_v2_label_proto_depIdxs = []int32{
-	0, // 0: cards.v2.ListLabelsResponse.labels:type_name -> cards.v2.Label
-	0, // 1: cards.v2.CreateLabelResponse.label:type_name -> cards.v2.Label
-	0, // 2: cards.v2.RenameLabelResponse.label:type_name -> cards.v2.Label
-	1, // 3: cards.v2.LabelService.ListLabels:input_type -> cards.v2.ListLabelsRequest
-	3, // 4: cards.v2.LabelService.CreateLabel:input_type -> cards.v2.CreateLabelRequest
-	5, // 5: cards.v2.LabelService.RenameLabel:input_type -> cards.v2.RenameLabelRequest
-	7, // 6: cards.v2.LabelService.DeleteLabel:input_type -> cards.v2.DeleteLabelRequest
-	2, // 7: cards.v2.LabelService.ListLabels:output_type -> cards.v2.ListLabelsResponse
-	4, // 8: cards.v2.LabelService.CreateLabel:output_type -> cards.v2.CreateLabelResponse
-	6, // 9: cards.v2.LabelService.RenameLabel:output_type -> cards.v2.RenameLabelResponse
-	8, // 10: cards.v2.LabelService.DeleteLabel:output_type -> cards.v2.DeleteLabelResponse
-	7, // [7:11] is the sub-list for method output_type
-	3, // [3:7] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	0,  // 0: cards.v2.ListLabelsResponse.labels:type_name -> cards.v2.Label
+	0,  // 1: cards.v2.CreateLabelResponse.label:type_name -> cards.v2.Label
+	0,  // 2: cards.v2.RenameLabelResponse.label:type_name -> cards.v2.Label
+	0,  // 3: cards.v2.RecolorLabelResponse.label:type_name -> cards.v2.Label
+	1,  // 4: cards.v2.LabelService.ListLabels:input_type -> cards.v2.ListLabelsRequest
+	3,  // 5: cards.v2.LabelService.CreateLabel:input_type -> cards.v2.CreateLabelRequest
+	5,  // 6: cards.v2.LabelService.RenameLabel:input_type -> cards.v2.RenameLabelRequest
+	7,  // 7: cards.v2.LabelService.DeleteLabel:input_type -> cards.v2.DeleteLabelRequest
+	9,  // 8: cards.v2.LabelService.RecolorLabel:input_type -> cards.v2.RecolorLabelRequest
+	2,  // 9: cards.v2.LabelService.ListLabels:output_type -> cards.v2.ListLabelsResponse
+	4,  // 10: cards.v2.LabelService.CreateLabel:output_type -> cards.v2.CreateLabelResponse
+	6,  // 11: cards.v2.LabelService.RenameLabel:output_type -> cards.v2.RenameLabelResponse
+	8,  // 12: cards.v2.LabelService.DeleteLabel:output_type -> cards.v2.DeleteLabelResponse
+	10, // 13: cards.v2.LabelService.RecolorLabel:output_type -> cards.v2.RecolorLabelResponse
+	9,  // [9:14] is the sub-list for method output_type
+	4,  // [4:9] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_cards_v2_label_proto_init() }
@@ -515,7 +642,7 @@ func file_cards_v2_label_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cards_v2_label_proto_rawDesc), len(file_cards_v2_label_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

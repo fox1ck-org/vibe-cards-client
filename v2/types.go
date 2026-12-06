@@ -82,6 +82,8 @@ const (
 	// for; for a service on its own, the service.
 	Me = "me"
 	// Nobody, in Filter.Holder, is a card nobody holds.
+	//
+	// Deprecated: holding goes away; "free" is Filter.InUse = false.
 	Nobody = "none"
 )
 
@@ -94,6 +96,9 @@ type Filter struct {
 	// Owner principal ids; Me is the caller.
 	Owner []string `json:"owner,omitempty"`
 	// Holder principal ids; Me is the caller; Nobody is a card nobody holds.
+	//
+	// Deprecated: holding goes away — "my cards" is Owner = Me together with
+	// SharedWith = Me; "working" is InUse.
 	Holder []string     `json:"holder,omitempty"`
 	Status []CardStatus `json:"status,omitempty"`
 	// Cards shared with these principals (directly, by label or as all of
@@ -101,7 +106,8 @@ type Filter struct {
 	SharedWith []string `json:"sharedWith,omitempty"`
 	// Cards changed at or after this instant.
 	UpdatedSince *time.Time `json:"updatedSince,omitempty"`
-	// Free text over last four, card name, owner's and holder's names.
+	// Free text over last four, card name, owner's and holder's names, the
+	// card's note and the names of the places it stands in.
 	Query            string   `json:"query,omitempty"`
 	CardIDs          []string `json:"cardIds,omitempty"`
 	IssuerAccountIDs []string `json:"issuerAccountIds,omitempty"`
@@ -111,6 +117,16 @@ type Filter struct {
 	// With UsageApp: the card(s) working for this one thing of it
 	// (Usage.ExternalID). Without UsageApp the server refuses it.
 	UsageExternalID string `json:"usageExternalId,omitempty"`
+	// true: cards standing in at least one place (Card.PlacesTotal > 0);
+	// false: cards standing nowhere yet. Nil does not filter. Places are known
+	// only where the organisation connected a places adapter
+	// (CardList.PlacesConnected).
+	HasPlaces *bool `json:"hasPlaces,omitempty"`
+	// Cards with at least one place in one of these states.
+	PlaceStates []PlaceState `json:"placeState,omitempty"`
+	// true: cards with at least one live usage — working for something now;
+	// false: cards with none. Nil does not filter.
+	InUse *bool `json:"inUse,omitempty"`
 }
 
 // Page asks for one page of a list. Zero values are the server's defaults.
@@ -133,6 +149,9 @@ type Limits struct {
 }
 
 // Holding is who has a card and since when.
+//
+// Deprecated: holding goes away. A card is used by its owner and the people
+// it is shared with for USE; where it works is its usages (AddUsage, Claim).
 type Holding struct {
 	Holder Principal `json:"holder"`
 	// Who put the card in the holder's hands.
@@ -180,6 +199,9 @@ type Card struct {
 	StatusNote string    `json:"statusNote"`
 	Owner      Principal `json:"owner"`
 	// Who has the card now; nil: nobody.
+	//
+	// Deprecated: holding goes away; who uses the card is its owner and its
+	// USE shares, where it works is Usages.
 	Holder *Holding `json:"holder"`
 	Labels []string `json:"labels"`
 	Limits Limits   `json:"limits"`
@@ -198,6 +220,8 @@ type Card struct {
 	// "limit_per_txn", "rename", "number", "three_ds".
 	Capabilities []string `json:"capabilities"`
 	// The most recent closed holding; nil when nobody ever held it.
+	//
+	// Deprecated: holding goes away; the journal (ListChanges) keeps history.
 	LastHolding *Holding `json:"lastHolding"`
 
 	// Why the status is what it is, as a fact to act on: an
@@ -214,8 +238,41 @@ type Card struct {
 	// read; nil: never synced since it was issued.
 	SyncedAt *time.Time `json:"syncedAt"`
 
+	// The card's one note (SetNote); nil when it has none.
+	Note *CardNote `json:"note"`
+	// Where the card stands: up to three places, the worst state first (DEAD,
+	// then UNKNOWN, then ALIVE), as the organisation's places adapter last
+	// said. Empty where nothing is connected or the card stands nowhere.
+	Places []CardPlace `json:"places"`
+	// How many places the card stands in, all of them (Places holds at most
+	// three).
+	PlacesTotal int32 `json:"placesTotal"`
+
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// CardNote is the one note of a card («the BM is not created»), seen by
+// everybody who sees the card.
+type CardNote struct {
+	Text      string    `json:"text"`
+	UpdatedBy Principal `json:"updatedBy"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// CardPlace is one place a card stands in — an account of another product
+// that pays with it — in the words of the organisation's places adapter.
+type CardPlace struct {
+	Name string `json:"name"`
+	// Where to open the place; may be empty.
+	URL   string     `json:"url"`
+	State PlaceState `json:"state"`
+	// How sure the adapter is that this card is the one in the place.
+	Link PlaceLink `json:"link"`
+	// Why the state is what it is, in the adapter's words; may be empty.
+	Reason string `json:"reason"`
+	// When the adapter last read the place; nil when unknown.
+	SeenAt *time.Time `json:"seenAt"`
 }
 
 // CardLink names the other card of a reissue.
@@ -233,10 +290,19 @@ func (c *Card) IssuerBlocked() bool {
 }
 
 // Held reports whether somebody holds the card now.
+//
+// Deprecated: holding goes away; InUse says whether the card works for
+// something.
 func (c *Card) Held() bool { return c != nil && c.Holder != nil && c.Holder.Holder.ID != "" }
 
 // HeldBy reports whether the principal id holds the card now.
+//
+// Deprecated: holding goes away; see Held.
 func (c *Card) HeldBy(id string) bool { return c.Held() && c.Holder.Holder.ID == id }
+
+// InUse reports whether the card works for something now: it has a live
+// usage.
+func (c *Card) InUse() bool { return c != nil && len(c.Usages) > 0 }
 
 // Can reports whether the card's issuer has a capability.
 func (c *Card) Can(capability string) bool {
@@ -280,7 +346,7 @@ type HolderData struct {
 type CardChange struct {
 	ID     string `json:"id"`
 	CardID string `json:"cardId"`
-	// "card.issued", "holding.taken", "usage.added", "number.granted", …
+	// "card.issued", "usage.added", "card.note_set", "number.granted", …
 	// A new kind is an addition; show unknown kinds as text.
 	Kind  string    `json:"kind"`
 	Actor Principal `json:"actor"`

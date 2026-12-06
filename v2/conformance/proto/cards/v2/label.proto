@@ -21,6 +21,8 @@ service LabelService {
   // DeleteLabel takes the label off every card and removes the shares and
   // rules that target it.
   rpc DeleteLabel(DeleteLabelRequest) returns (DeleteLabelResponse);
+  // RecolorLabel gives the label another of the eight colours. An admin's.
+  rpc RecolorLabel(RecolorLabelRequest) returns (RecolorLabelResponse);
 }
 
 message Label {
@@ -28,6 +30,8 @@ message Label {
   string name = 2;
   // Cards the caller can see that carry it.
   int32 card_count = 3;
+  // 1…8: chart-1 … chart-8 of the design kit.
+  int32 color = 4;
 }
 
 message ListLabelsRequest {}
@@ -40,6 +44,11 @@ message CreateLabelRequest {
   string name = 1 [(buf.validate.field).string = {
     min_len: 1
     max_len: 64
+  }];
+  // 1…8; 0 lets the server pick the least used.
+  int32 color = 2 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 8
   }];
 }
 
@@ -64,3 +73,15 @@ message DeleteLabelRequest {
 }
 
 message DeleteLabelResponse {}
+
+message RecolorLabelRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  int32 color = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 8
+  }];
+}
+
+message RecolorLabelResponse {
+  Label label = 1;
+}

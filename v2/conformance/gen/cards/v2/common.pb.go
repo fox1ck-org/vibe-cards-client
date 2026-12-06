@@ -223,6 +223,112 @@ func (TxStatus) EnumDescriptor() ([]byte, []int) {
 	return file_cards_v2_common_proto_rawDescGZIP(), []int{2}
 }
 
+// PlaceState mirrors card.places.v1.
+type PlaceState int32
+
+const (
+	PlaceState_PLACE_STATE_UNSPECIFIED PlaceState = 0
+	PlaceState_PLACE_STATE_ALIVE       PlaceState = 1
+	PlaceState_PLACE_STATE_DEAD        PlaceState = 2
+	PlaceState_PLACE_STATE_UNKNOWN     PlaceState = 3
+)
+
+// Enum value maps for PlaceState.
+var (
+	PlaceState_name = map[int32]string{
+		0: "PLACE_STATE_UNSPECIFIED",
+		1: "PLACE_STATE_ALIVE",
+		2: "PLACE_STATE_DEAD",
+		3: "PLACE_STATE_UNKNOWN",
+	}
+	PlaceState_value = map[string]int32{
+		"PLACE_STATE_UNSPECIFIED": 0,
+		"PLACE_STATE_ALIVE":       1,
+		"PLACE_STATE_DEAD":        2,
+		"PLACE_STATE_UNKNOWN":     3,
+	}
+)
+
+func (x PlaceState) Enum() *PlaceState {
+	p := new(PlaceState)
+	*p = x
+	return p
+}
+
+func (x PlaceState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PlaceState) Descriptor() protoreflect.EnumDescriptor {
+	return file_cards_v2_common_proto_enumTypes[3].Descriptor()
+}
+
+func (PlaceState) Type() protoreflect.EnumType {
+	return &file_cards_v2_common_proto_enumTypes[3]
+}
+
+func (x PlaceState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PlaceState.Descriptor instead.
+func (PlaceState) EnumDescriptor() ([]byte, []int) {
+	return file_cards_v2_common_proto_rawDescGZIP(), []int{3}
+}
+
+// PlaceLink mirrors card.places.v1.
+type PlaceLink int32
+
+const (
+	PlaceLink_PLACE_LINK_UNSPECIFIED  PlaceLink = 0
+	PlaceLink_PLACE_LINK_EXACT        PlaceLink = 1
+	PlaceLink_PLACE_LINK_LAST4_EXPIRY PlaceLink = 2
+	PlaceLink_PLACE_LINK_LAST4        PlaceLink = 3
+)
+
+// Enum value maps for PlaceLink.
+var (
+	PlaceLink_name = map[int32]string{
+		0: "PLACE_LINK_UNSPECIFIED",
+		1: "PLACE_LINK_EXACT",
+		2: "PLACE_LINK_LAST4_EXPIRY",
+		3: "PLACE_LINK_LAST4",
+	}
+	PlaceLink_value = map[string]int32{
+		"PLACE_LINK_UNSPECIFIED":  0,
+		"PLACE_LINK_EXACT":        1,
+		"PLACE_LINK_LAST4_EXPIRY": 2,
+		"PLACE_LINK_LAST4":        3,
+	}
+)
+
+func (x PlaceLink) Enum() *PlaceLink {
+	p := new(PlaceLink)
+	*p = x
+	return p
+}
+
+func (x PlaceLink) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PlaceLink) Descriptor() protoreflect.EnumDescriptor {
+	return file_cards_v2_common_proto_enumTypes[4].Descriptor()
+}
+
+func (PlaceLink) Type() protoreflect.EnumType {
+	return &file_cards_v2_common_proto_enumTypes[4]
+}
+
+func (x PlaceLink) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PlaceLink.Descriptor instead.
+func (PlaceLink) EnumDescriptor() ([]byte, []int) {
+	return file_cards_v2_common_proto_rawDescGZIP(), []int{4}
+}
+
 // ErrorReason is what google.rpc.ErrorInfo.reason says, as described at the
 // top of this file. A new reason is an addition; a reason's meaning never
 // changes.
@@ -270,7 +376,19 @@ const (
 	// The rule's parameters do not fit its kind.
 	ErrorReason_ERROR_REASON_RULE_INVALID ErrorReason = 18
 	// Archiving holder data a BIN or account still resolves to.
-	ErrorReason_ERROR_REASON_PROFILE_IN_USE ErrorReason = 20
+	ErrorReason_ERROR_REASON_PROFILE_IN_USE             ErrorReason = 20
+	ErrorReason_ERROR_REASON_DEPOSITS_NOT_OPEN          ErrorReason = 21
+	ErrorReason_ERROR_REASON_DEPOSIT_AMOUNT_BUSY        ErrorReason = 22
+	ErrorReason_ERROR_REASON_PAYMENTS_UNAVAILABLE       ErrorReason = 23
+	ErrorReason_ERROR_REASON_INVALID_FILTER             ErrorReason = 24
+	ErrorReason_ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE ErrorReason = 25
+	ErrorReason_ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE   ErrorReason = 26
+	ErrorReason_ERROR_REASON_DEPOSIT_NOT_QUOTABLE       ErrorReason = 27
+	ErrorReason_ERROR_REASON_TOPUP_ACCOUNT_EMPTY        ErrorReason = 28
+	ErrorReason_ERROR_REASON_TOPUP_MOVE_OPEN            ErrorReason = 29
+	// An exclusive CardService.AddUsage found the card already working for
+	// another thing.
+	ErrorReason_ERROR_REASON_CARD_IN_USE ErrorReason = 30
 )
 
 // Enum value maps for ErrorReason.
@@ -295,27 +413,47 @@ var (
 		17: "ERROR_REASON_LABEL_EXISTS",
 		18: "ERROR_REASON_RULE_INVALID",
 		20: "ERROR_REASON_PROFILE_IN_USE",
+		21: "ERROR_REASON_DEPOSITS_NOT_OPEN",
+		22: "ERROR_REASON_DEPOSIT_AMOUNT_BUSY",
+		23: "ERROR_REASON_PAYMENTS_UNAVAILABLE",
+		24: "ERROR_REASON_INVALID_FILTER",
+		25: "ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE",
+		26: "ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE",
+		27: "ERROR_REASON_DEPOSIT_NOT_QUOTABLE",
+		28: "ERROR_REASON_TOPUP_ACCOUNT_EMPTY",
+		29: "ERROR_REASON_TOPUP_MOVE_OPEN",
+		30: "ERROR_REASON_CARD_IN_USE",
 	}
 	ErrorReason_value = map[string]int32{
-		"ERROR_REASON_UNSPECIFIED":          0,
-		"ERROR_REASON_NOT_FOUND":            1,
-		"ERROR_REASON_NOT_ALLOWED":          2,
-		"ERROR_REASON_LIMIT_REACHED":        3,
-		"ERROR_REASON_INSUFFICIENT_BALANCE": 4,
-		"ERROR_REASON_ISSUER_UNSUPPORTED":   5,
-		"ERROR_REASON_ISSUER_FAILED":        6,
-		"ERROR_REASON_CARD_NOT_ACTIVE":      7,
-		"ERROR_REASON_HELD_BY_OTHER":        8,
-		"ERROR_REASON_NOT_SHARED_FOR_USE":   9,
-		"ERROR_REASON_COOLDOWN":             11,
-		"ERROR_REASON_GRANT_SPENT":          12,
-		"ERROR_REASON_CARD_UNREADABLE":      13,
-		"ERROR_REASON_IN_PROGRESS":          14,
-		"ERROR_REASON_NOT_IN_PLAN":          15,
-		"ERROR_REASON_TOPUP_DISABLED":       16,
-		"ERROR_REASON_LABEL_EXISTS":         17,
-		"ERROR_REASON_RULE_INVALID":         18,
-		"ERROR_REASON_PROFILE_IN_USE":       20,
+		"ERROR_REASON_UNSPECIFIED":                0,
+		"ERROR_REASON_NOT_FOUND":                  1,
+		"ERROR_REASON_NOT_ALLOWED":                2,
+		"ERROR_REASON_LIMIT_REACHED":              3,
+		"ERROR_REASON_INSUFFICIENT_BALANCE":       4,
+		"ERROR_REASON_ISSUER_UNSUPPORTED":         5,
+		"ERROR_REASON_ISSUER_FAILED":              6,
+		"ERROR_REASON_CARD_NOT_ACTIVE":            7,
+		"ERROR_REASON_HELD_BY_OTHER":              8,
+		"ERROR_REASON_NOT_SHARED_FOR_USE":         9,
+		"ERROR_REASON_COOLDOWN":                   11,
+		"ERROR_REASON_GRANT_SPENT":                12,
+		"ERROR_REASON_CARD_UNREADABLE":            13,
+		"ERROR_REASON_IN_PROGRESS":                14,
+		"ERROR_REASON_NOT_IN_PLAN":                15,
+		"ERROR_REASON_TOPUP_DISABLED":             16,
+		"ERROR_REASON_LABEL_EXISTS":               17,
+		"ERROR_REASON_RULE_INVALID":               18,
+		"ERROR_REASON_PROFILE_IN_USE":             20,
+		"ERROR_REASON_DEPOSITS_NOT_OPEN":          21,
+		"ERROR_REASON_DEPOSIT_AMOUNT_BUSY":        22,
+		"ERROR_REASON_PAYMENTS_UNAVAILABLE":       23,
+		"ERROR_REASON_INVALID_FILTER":             24,
+		"ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE": 25,
+		"ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE":   26,
+		"ERROR_REASON_DEPOSIT_NOT_QUOTABLE":       27,
+		"ERROR_REASON_TOPUP_ACCOUNT_EMPTY":        28,
+		"ERROR_REASON_TOPUP_MOVE_OPEN":            29,
+		"ERROR_REASON_CARD_IN_USE":                30,
 	}
 )
 
@@ -330,11 +468,11 @@ func (x ErrorReason) String() string {
 }
 
 func (ErrorReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_cards_v2_common_proto_enumTypes[3].Descriptor()
+	return file_cards_v2_common_proto_enumTypes[5].Descriptor()
 }
 
 func (ErrorReason) Type() protoreflect.EnumType {
-	return &file_cards_v2_common_proto_enumTypes[3]
+	return &file_cards_v2_common_proto_enumTypes[5]
 }
 
 func (x ErrorReason) Number() protoreflect.EnumNumber {
@@ -343,7 +481,7 @@ func (x ErrorReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ErrorReason.Descriptor instead.
 func (ErrorReason) EnumDescriptor() ([]byte, []int) {
-	return file_cards_v2_common_proto_rawDescGZIP(), []int{3}
+	return file_cards_v2_common_proto_rawDescGZIP(), []int{5}
 }
 
 type Principal_Kind int32
@@ -382,11 +520,11 @@ func (x Principal_Kind) String() string {
 }
 
 func (Principal_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_cards_v2_common_proto_enumTypes[4].Descriptor()
+	return file_cards_v2_common_proto_enumTypes[6].Descriptor()
 }
 
 func (Principal_Kind) Type() protoreflect.EnumType {
-	return &file_cards_v2_common_proto_enumTypes[4]
+	return &file_cards_v2_common_proto_enumTypes[6]
 }
 
 func (x Principal_Kind) Number() protoreflect.EnumNumber {
@@ -578,6 +716,8 @@ type Filter struct {
 	Owner []string `protobuf:"bytes,2,rep,name=owner,proto3" json:"owner,omitempty"`
 	// Who holds the card now. Principal ids; "me" is the caller; "none" is a
 	// card nobody holds.
+	//
+	// Deprecated: Marked as deprecated in cards/v2/common.proto.
 	Holder []string     `protobuf:"bytes,3,rep,name=holder,proto3" json:"holder,omitempty"`
 	Status []CardStatus `protobuf:"varint,4,rep,packed,name=status,proto3,enum=cards.v2.CardStatus" json:"status,omitempty"`
 	// Cards shared with these principals (directly, by label or as "all of the
@@ -603,8 +743,14 @@ type Filter struct {
 	// external id is the client's own and means nothing without its app, so
 	// this alone is refused (InvalidArgument).
 	UsageExternalId string `protobuf:"bytes,11,opt,name=usage_external_id,json=usageExternalId,proto3" json:"usage_external_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// true: cards that stand in at least one place; false: nowhere yet.
+	HasPlaces *bool `protobuf:"varint,12,opt,name=has_places,json=hasPlaces,proto3,oneof" json:"has_places,omitempty"`
+	// Cards with at least one place in one of these states.
+	PlaceState []PlaceState `protobuf:"varint,13,rep,packed,name=place_state,json=placeState,proto3,enum=cards.v2.PlaceState" json:"place_state,omitempty"`
+	// true: cards with at least one live usage; false: with none.
+	InUse         *bool `protobuf:"varint,14,opt,name=in_use,json=inUse,proto3,oneof" json:"in_use,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Filter) Reset() {
@@ -651,6 +797,7 @@ func (x *Filter) GetOwner() []string {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in cards/v2/common.proto.
 func (x *Filter) GetHolder() []string {
 	if x != nil {
 		return x.Holder
@@ -712,6 +859,27 @@ func (x *Filter) GetUsageExternalId() string {
 		return x.UsageExternalId
 	}
 	return ""
+}
+
+func (x *Filter) GetHasPlaces() bool {
+	if x != nil && x.HasPlaces != nil {
+		return *x.HasPlaces
+	}
+	return false
+}
+
+func (x *Filter) GetPlaceState() []PlaceState {
+	if x != nil {
+		return x.PlaceState
+	}
+	return nil
+}
+
+func (x *Filter) GetInUse() bool {
+	if x != nil && x.InUse != nil {
+		return *x.InUse
+	}
+	return false
 }
 
 type PageRequest struct {
@@ -892,11 +1060,11 @@ const file_cards_v2_common_proto_rawDesc = "" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vKIND_PERSON\x10\x01\x12\x10\n" +
 	"\fKIND_SERVICE\x10\x02\x12\f\n" +
-	"\bKIND_ORG\x10\x03\"\x86\x03\n" +
+	"\bKIND_ORG\x10\x03\"\x9b\x04\n" +
 	"\x06Filter\x12\x16\n" +
 	"\x06labels\x18\x01 \x03(\tR\x06labels\x12\x14\n" +
-	"\x05owner\x18\x02 \x03(\tR\x05owner\x12\x16\n" +
-	"\x06holder\x18\x03 \x03(\tR\x06holder\x12,\n" +
+	"\x05owner\x18\x02 \x03(\tR\x05owner\x12\x1a\n" +
+	"\x06holder\x18\x03 \x03(\tB\x02\x18\x01R\x06holder\x12,\n" +
 	"\x06status\x18\x04 \x03(\x0e2\x14.cards.v2.CardStatusR\x06status\x12\x1f\n" +
 	"\vshared_with\x18\x05 \x03(\tR\n" +
 	"sharedWith\x12?\n" +
@@ -906,7 +1074,14 @@ const file_cards_v2_common_proto_rawDesc = "" +
 	"\x12issuer_account_ids\x18\t \x03(\tR\x10issuerAccountIds\x12\x1b\n" +
 	"\tusage_app\x18\n" +
 	" \x01(\tR\busageApp\x12*\n" +
-	"\x11usage_external_id\x18\v \x01(\tR\x0fusageExternalId\"I\n" +
+	"\x11usage_external_id\x18\v \x01(\tR\x0fusageExternalId\x12\"\n" +
+	"\n" +
+	"has_places\x18\f \x01(\bH\x00R\thasPlaces\x88\x01\x01\x125\n" +
+	"\vplace_state\x18\r \x03(\x0e2\x14.cards.v2.PlaceStateR\n" +
+	"placeState\x12\x1a\n" +
+	"\x06in_use\x18\x0e \x01(\bH\x01R\x05inUse\x88\x01\x01B\r\n" +
+	"\v_has_placesB\t\n" +
+	"\a_in_use\"I\n" +
 	"\vPageRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -937,7 +1112,18 @@ const file_cards_v2_common_proto_rawDesc = "" +
 	"\x11TX_STATUS_PENDING\x10\x01\x12\x17\n" +
 	"\x13TX_STATUS_COMPLETED\x10\x02\x12\x16\n" +
 	"\x12TX_STATUS_DECLINED\x10\x03\x12\x16\n" +
-	"\x12TX_STATUS_REFUNDED\x10\x04*\xb9\x05\n" +
+	"\x12TX_STATUS_REFUNDED\x10\x04*o\n" +
+	"\n" +
+	"PlaceState\x12\x1b\n" +
+	"\x17PLACE_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11PLACE_STATE_ALIVE\x10\x01\x12\x14\n" +
+	"\x10PLACE_STATE_DEAD\x10\x02\x12\x17\n" +
+	"\x13PLACE_STATE_UNKNOWN\x10\x03*p\n" +
+	"\tPlaceLink\x12\x1a\n" +
+	"\x16PLACE_LINK_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10PLACE_LINK_EXACT\x10\x01\x12\x1b\n" +
+	"\x17PLACE_LINK_LAST4_EXPIRY\x10\x02\x12\x14\n" +
+	"\x10PLACE_LINK_LAST4\x10\x03*\xb0\b\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_REASON_NOT_FOUND\x10\x01\x12\x1c\n" +
@@ -957,7 +1143,17 @@ const file_cards_v2_common_proto_rawDesc = "" +
 	"\x1bERROR_REASON_TOPUP_DISABLED\x10\x10\x12\x1d\n" +
 	"\x19ERROR_REASON_LABEL_EXISTS\x10\x11\x12\x1d\n" +
 	"\x19ERROR_REASON_RULE_INVALID\x10\x12\x12\x1f\n" +
-	"\x1bERROR_REASON_PROFILE_IN_USE\x10\x14\"\x04\b\n" +
+	"\x1bERROR_REASON_PROFILE_IN_USE\x10\x14\x12\"\n" +
+	"\x1eERROR_REASON_DEPOSITS_NOT_OPEN\x10\x15\x12$\n" +
+	" ERROR_REASON_DEPOSIT_AMOUNT_BUSY\x10\x16\x12%\n" +
+	"!ERROR_REASON_PAYMENTS_UNAVAILABLE\x10\x17\x12\x1f\n" +
+	"\x1bERROR_REASON_INVALID_FILTER\x10\x18\x12+\n" +
+	"'ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE\x10\x19\x12)\n" +
+	"%ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE\x10\x1a\x12%\n" +
+	"!ERROR_REASON_DEPOSIT_NOT_QUOTABLE\x10\x1b\x12$\n" +
+	" ERROR_REASON_TOPUP_ACCOUNT_EMPTY\x10\x1c\x12 \n" +
+	"\x1cERROR_REASON_TOPUP_MOVE_OPEN\x10\x1d\x12\x1c\n" +
+	"\x18ERROR_REASON_CARD_IN_USE\x10\x1e\"\x04\b\n" +
 	"\x10\n" +
 	"\"\x04\b\x13\x10\x13*\x1cERROR_REASON_REASON_REQUIRED*\x1eERROR_REASON_NO_HOLDER_PROFILEB\xa9\x01\n" +
 	"\fcom.cards.v2B\vCommonProtoP\x01ZKgithub.com/fox1ck-org/vibe-cards-client/v2/conformance/gen/cards/v2;cardsv2\xa2\x02\x03CXX\xaa\x02\bCards.V2\xca\x02\bCards\\V2\xe2\x02\x14Cards\\V2\\GPBMetadata\xea\x02\tCards::V2b\x06proto3"
@@ -974,34 +1170,37 @@ func file_cards_v2_common_proto_rawDescGZIP() []byte {
 	return file_cards_v2_common_proto_rawDescData
 }
 
-var file_cards_v2_common_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_cards_v2_common_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_cards_v2_common_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_cards_v2_common_proto_goTypes = []any{
 	(Right)(0),                    // 0: cards.v2.Right
 	(CardStatus)(0),               // 1: cards.v2.CardStatus
 	(TxStatus)(0),                 // 2: cards.v2.TxStatus
-	(ErrorReason)(0),              // 3: cards.v2.ErrorReason
-	(Principal_Kind)(0),           // 4: cards.v2.Principal.Kind
-	(*Money)(nil),                 // 5: cards.v2.Money
-	(*Decimal)(nil),               // 6: cards.v2.Decimal
-	(*Principal)(nil),             // 7: cards.v2.Principal
-	(*Filter)(nil),                // 8: cards.v2.Filter
-	(*PageRequest)(nil),           // 9: cards.v2.PageRequest
-	(*PageResponse)(nil),          // 10: cards.v2.PageResponse
-	(*TimeRange)(nil),             // 11: cards.v2.TimeRange
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(PlaceState)(0),               // 3: cards.v2.PlaceState
+	(PlaceLink)(0),                // 4: cards.v2.PlaceLink
+	(ErrorReason)(0),              // 5: cards.v2.ErrorReason
+	(Principal_Kind)(0),           // 6: cards.v2.Principal.Kind
+	(*Money)(nil),                 // 7: cards.v2.Money
+	(*Decimal)(nil),               // 8: cards.v2.Decimal
+	(*Principal)(nil),             // 9: cards.v2.Principal
+	(*Filter)(nil),                // 10: cards.v2.Filter
+	(*PageRequest)(nil),           // 11: cards.v2.PageRequest
+	(*PageResponse)(nil),          // 12: cards.v2.PageResponse
+	(*TimeRange)(nil),             // 13: cards.v2.TimeRange
+	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
 }
 var file_cards_v2_common_proto_depIdxs = []int32{
-	4,  // 0: cards.v2.Principal.kind:type_name -> cards.v2.Principal.Kind
+	6,  // 0: cards.v2.Principal.kind:type_name -> cards.v2.Principal.Kind
 	1,  // 1: cards.v2.Filter.status:type_name -> cards.v2.CardStatus
-	12, // 2: cards.v2.Filter.updated_since:type_name -> google.protobuf.Timestamp
-	12, // 3: cards.v2.TimeRange.from:type_name -> google.protobuf.Timestamp
-	12, // 4: cards.v2.TimeRange.to:type_name -> google.protobuf.Timestamp
-	5,  // [5:5] is the sub-list for method output_type
-	5,  // [5:5] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	14, // 2: cards.v2.Filter.updated_since:type_name -> google.protobuf.Timestamp
+	3,  // 3: cards.v2.Filter.place_state:type_name -> cards.v2.PlaceState
+	14, // 4: cards.v2.TimeRange.from:type_name -> google.protobuf.Timestamp
+	14, // 5: cards.v2.TimeRange.to:type_name -> google.protobuf.Timestamp
+	6,  // [6:6] is the sub-list for method output_type
+	6,  // [6:6] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_cards_v2_common_proto_init() }
@@ -1009,12 +1208,13 @@ func file_cards_v2_common_proto_init() {
 	if File_cards_v2_common_proto != nil {
 		return
 	}
+	file_cards_v2_common_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cards_v2_common_proto_rawDesc), len(file_cards_v2_common_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      7,
 			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,

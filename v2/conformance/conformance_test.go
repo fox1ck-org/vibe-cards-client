@@ -144,7 +144,7 @@ func person(id string) *pb.Principal { return &pb.Principal{Kind: pb.Principal_K
 // fake is the small model: cards, PAN tickets, 3DS codes.
 type fake struct {
 	cardsv2connect.UnimplementedCardServiceHandler
-	cardsv2connect.UnimplementedHoldingServiceHandler
+	cardsv2connect.UnimplementedLabelServiceHandler
 	cardsv2connect.UnimplementedPanServiceHandler
 	cardsv2connect.UnimplementedShareServiceHandler
 	cardsv2connect.UnimplementedSpendServiceHandler
@@ -156,6 +156,9 @@ type fake struct {
 	codes  map[string][]*pb.WaitThreeDSResponse
 	// raceTake: the next Take of this card finds somebody else got it first.
 	raceTake map[string]string
+	// raceClaim: the next exclusive AddUsage of this card finds another
+	// thing (this external id) claimed it first.
+	raceClaim map[string]string
 	// reason, when set, is answered by Get for the drift test.
 	reason pb.ErrorReason
 	// callers is who auth let through, in order.
@@ -196,6 +199,9 @@ func (f *fake) List(_ context.Context, req *connect.Request[pb.ListRequest]) (*c
 		if len(flt.GetStatus()) > 0 && !slices.Contains(flt.GetStatus(), c.GetStatus()) {
 			continue
 		}
+		if flt.InUse != nil && flt.GetInUse() != (len(c.GetUsages()) > 0) {
+			continue
+		}
 		if len(flt.GetHolder()) > 0 {
 			who := "none"
 			if c.Holder != nil {
@@ -217,7 +223,7 @@ func (f *fake) List(_ context.Context, req *connect.Request[pb.ListRequest]) (*c
 	if to < len(sel) {
 		next = strconv.Itoa(to)
 	}
-	return connect.NewResponse(&pb.ListResponse{Cards: sel[from:to],
+	return connect.NewResponse(&pb.ListResponse{Cards: sel[from:to], PlacesConnected: true,
 		Page: &pb.PageResponse{NextPageToken: next, TotalCount: int32(len(sel))}}), nil
 }
 
@@ -230,7 +236,15 @@ func hasAll(have, want []string) bool {
 	return true
 }
 
-func (f *fake) Take(ctx context.Context, req *connect.Request[pb.TakeRequest]) (*connect.Response[pb.TakeResponse], error) {
+// holdingHandler serves the deprecated HoldingService: Take and Return still
+// speak until vibe-cards removes them.
+type holdingHandler struct {
+	cardsv2connect.UnimplementedHoldingServiceHandler
+	f *fake
+}
+
+func (h holdingHandler) Take(ctx context.Context, req *connect.Request[pb.TakeRequest]) (*connect.Response[pb.TakeResponse], error) {
+	f := h.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	c, err := f.find(req.Msg.GetCardId())
@@ -279,18 +293,8 @@ func (f *fake) addUsage(c *pb.Card, u *pb.Usage, who caller) {
 	c.Usages = append(c.Usages, u)
 }
 
-func (f *fake) AddUsage(ctx context.Context, req *connect.Request[pb.AddUsageRequest]) (*connect.Response[pb.AddUsageResponse], error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	c, err := f.find(req.Msg.GetCardId())
-	if err != nil {
-		return nil, err
-	}
-	f.addUsage(c, req.Msg.GetUsage(), callerOf(ctx))
-	return connect.NewResponse(&pb.AddUsageResponse{Card: c}), nil
-}
-
-func (f *fake) Return(_ context.Context, req *connect.Request[pb.ReturnRequest]) (*connect.Response[pb.ReturnResponse], error) {
+func (h holdingHandler) Return(_ context.Context, req *connect.Request[pb.ReturnRequest]) (*connect.Response[pb.ReturnResponse], error) {
+	f := h.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	c, err := f.find(req.Msg.GetCardId())
@@ -305,6 +309,89 @@ func (f *fake) Return(_ context.Context, req *connect.Request[pb.ReturnRequest])
 	return connect.NewResponse(&pb.ReturnResponse{Card: c}), nil
 }
 
+// AddUsage is CardService.AddUsage: exclusive refuses a card already
+// working for another thing, limits are set with the usage.
+func (f *fake) AddUsage(ctx context.Context, req *connect.Request[pb.CardServiceAddUsageRequest]) (*connect.Response[pb.CardServiceAddUsageResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, err := f.find(req.Msg.GetCardId())
+	if err != nil {
+		return nil, err
+	}
+	u := req.Msg.GetUsage()
+	if u.GetApp() == "" || u.GetExternalId() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("usage app and external_id"))
+	}
+	if c.GetStatus() != pb.CardStatus_CARD_STATUS_ACTIVE {
+		return nil, reasonErr(connect.CodeFailedPrecondition, pb.ErrorReason_ERROR_REASON_CARD_NOT_ACTIVE, nil)
+	}
+	who := callerOf(ctx)
+	if other, ok := f.raceClaim[c.GetId()]; ok {
+		delete(f.raceClaim, c.GetId())
+		f.addUsage(c, &pb.Usage{App: u.GetApp(), ExternalId: other}, caller{sub: "sub-other"})
+	}
+	if req.Msg.GetExclusive() {
+		for _, x := range c.GetUsages() {
+			if x.GetApp() != u.GetApp() || x.GetExternalId() != u.GetExternalId() {
+				return nil, reasonErr(connect.CodeFailedPrecondition, pb.ErrorReason_ERROR_REASON_CARD_IN_USE, nil)
+			}
+		}
+	}
+	if l := req.Msg.GetLimits(); l != nil {
+		c.Limits = l
+	}
+	f.addUsage(c, u, who)
+	return connect.NewResponse(&pb.CardServiceAddUsageResponse{Card: c}), nil
+}
+
+func (f *fake) RemoveUsage(_ context.Context, req *connect.Request[pb.CardServiceRemoveUsageRequest]) (*connect.Response[pb.CardServiceRemoveUsageResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, err := f.find(req.Msg.GetCardId())
+	if err != nil {
+		return nil, err
+	}
+	c.Usages = slices.DeleteFunc(c.Usages, func(x *pb.Usage) bool {
+		return x.GetApp() == req.Msg.GetApp() && x.GetExternalId() == req.Msg.GetExternalId()
+	})
+	return connect.NewResponse(&pb.CardServiceRemoveUsageResponse{Card: c}), nil
+}
+
+func (f *fake) SetNote(ctx context.Context, req *connect.Request[pb.SetNoteRequest]) (*connect.Response[pb.SetNoteResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, err := f.find(req.Msg.GetCardId())
+	if err != nil {
+		return nil, err
+	}
+	c.Note = nil
+	if t := strings.TrimSpace(req.Msg.GetText()); t != "" {
+		c.Note = &pb.CardNote{Text: t, UpdatedBy: callerOf(ctx).principal(), UpdatedAt: timestamppb.Now()}
+	}
+	return connect.NewResponse(&pb.SetNoteResponse{Note: c.Note}), nil
+}
+
+func (f *fake) ListLabels(context.Context, *connect.Request[pb.ListLabelsRequest]) (*connect.Response[pb.ListLabelsResponse], error) {
+	return connect.NewResponse(&pb.ListLabelsResponse{Labels: []*pb.Label{
+		{Id: "l-uk", Name: "uk", CardCount: 3, Color: 2},
+		{Id: "l-google", Name: "google", CardCount: 4, Color: 7},
+	}}), nil
+}
+
+// usedBy: the card is the person's own, or works for something added for
+// them — what lets a service present it for that person.
+func usedBy(c *pb.Card, sub string) bool {
+	if c.GetOwner().GetId() == sub || c.GetHolder().GetHolder().GetId() == sub {
+		return true
+	}
+	for _, u := range c.GetUsages() {
+		if u.GetOnBehalfOf().GetId() == sub {
+			return true
+		}
+	}
+	return false
+}
+
 func (f *fake) IssueGrant(ctx context.Context, req *connect.Request[pb.IssueGrantRequest]) (*connect.Response[pb.IssueGrantResponse], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -316,8 +403,7 @@ func (f *fake) IssueGrant(ctx context.Context, req *connect.Request[pb.IssueGran
 	if err != nil {
 		return nil, err
 	}
-	h := c.GetHolder().GetHolder().GetId()
-	if h == "" || h != who.sub {
+	if !usedBy(c, who.sub) {
 		return nil, reasonErr(connect.CodePermissionDenied, pb.ErrorReason_ERROR_REASON_NOT_SHARED_FOR_USE, nil)
 	}
 	if req.Msg.GetUsage().GetApp() == "" {
@@ -409,9 +495,10 @@ func newServer(t *testing.T, numeric bool) (*fake, *vibecards.Client) {
 			card("c", pb.CardStatus_CARD_STATUS_ACTIVE, "de", "google"),
 			card("d", pb.CardStatus_CARD_STATUS_ACTIVE, "uk", "google"),
 		},
-		grants:   map[string]string{},
-		codes:    map[string][]*pb.WaitThreeDSResponse{},
-		raceTake: map[string]string{"a": "sub-other"},
+		grants:    map[string]string{},
+		codes:     map[string][]*pb.WaitThreeDSResponse{},
+		raceTake:  map[string]string{"a": "sub-other"},
+		raceClaim: map[string]string{"a": "acc-other"},
 	}
 	opts := []connect.HandlerOption{
 		connect.WithInterceptors(f.auth()),
@@ -419,7 +506,8 @@ func newServer(t *testing.T, numeric bool) (*fake, *vibecards.Client) {
 	}
 	mux := http.NewServeMux()
 	mux.Handle(cardsv2connect.NewCardServiceHandler(f, opts...))
-	mux.Handle(cardsv2connect.NewHoldingServiceHandler(f, opts...))
+	mux.Handle(cardsv2connect.NewHoldingServiceHandler(holdingHandler{f: f}, opts...))
+	mux.Handle(cardsv2connect.NewLabelServiceHandler(f, opts...))
 	mux.Handle(cardsv2connect.NewPanServiceHandler(f, opts...))
 	mux.Handle(cardsv2connect.NewShareServiceHandler(f, opts...))
 	mux.Handle(cardsv2connect.NewSpendServiceHandler(f, opts...))
@@ -439,36 +527,48 @@ func codecs(t *testing.T, fn func(t *testing.T, numeric bool)) {
 	}
 }
 
-// TestTakeUsePresentConfirmReturn is the path a service walks for a person:
-// any free card labelled uk+google → where it works → its details → its
-// 3DS code → back to its owner.
-func TestTakeUsePresentConfirmReturn(t *testing.T) {
+// TestClaimUsePresentConfirmRelease is the path a service walks for a
+// person: any free card labelled uk+google claimed for one thing → its
+// details → its 3DS code → the usage removed, the card stays its owner's.
+func TestClaimUsePresentConfirmRelease(t *testing.T) {
 	codecs(t, func(t *testing.T, numeric bool) {
 		f, client := newServer(t, numeric)
 		ctx := vibecards.WithOnBehalf(vibecards.WithToken(context.Background(), scopedSA), "org-1", "sub-buyer")
-		usage := vibecards.Usage{App: "vibe-accounts", ExternalID: "acc-1", URL: "https://accounts.example.test/acc-1", Label: "UK-01"}
+		usage := vibecards.Usage{App: "vibe-accounts", ExternalID: "acc-1", URL: "https://accounts.example.test/acc-1", Label: "UK-01",
+			Operator: ptr(vibecards.Person("sub-buyer"))}
 
-		// a: somebody else wins the race; b: paused; c: wrong label → d.
-		card, err := client.TakeFirst(ctx, vibecards.TakeFirstInput{
+		// a: another thing claims it first; b: paused; c: wrong label → d.
+		card, err := client.ClaimFirst(ctx, vibecards.ClaimFirstInput{
 			Filter: vibecards.Filter{Labels: []string{"uk", "google"}},
+			Usage:  usage,
 			Limits: &vibecards.Limits{Total: ptr(vibecards.USD(30000))},
 		})
 		if err != nil {
-			t.Fatalf("TakeFirst: %v", err)
+			t.Fatalf("ClaimFirst: %v", err)
 		}
-		if card.ID != "d" || !card.HeldBy("sub-buyer") || card.Holder.TakenBy.Kind != vibecards.PrincipalService ||
-			card.Limits.Total.Minor != 30000 || card.Status != vibecards.CardStatusActive || card.Owner.ID != "sub-owner" {
-			t.Fatalf("took %+v", card)
-		}
-
-		card, err = client.AddUsage(ctx, card.ID, usage)
-		if err != nil {
-			t.Fatalf("AddUsage: %v", err)
+		if card.ID != "d" || card.Holder != nil || !card.InUse() || card.Limits.Total.Minor != 30000 ||
+			card.Status != vibecards.CardStatusActive || card.Owner.ID != "sub-owner" {
+			t.Fatalf("claimed %+v", card)
 		}
 		u := card.UsageOf("vibe-accounts", "acc-1")
 		if u == nil || u.Label != "UK-01" || u.OnBehalfOf == nil || u.OnBehalfOf.ID != "sub-buyer" ||
-			u.AddedBy == nil || u.AddedBy.ID != scopedSA || u.AddedAt == nil {
+			u.AddedBy == nil || u.AddedBy.ID != scopedSA || u.AddedAt == nil || u.Operator == nil || u.Operator.ID != "sub-buyer" {
 			t.Fatalf("usage %+v", u)
+		}
+		// The same thing again is not a conflict; another thing is.
+		if _, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "d", Usage: usage}); err != nil {
+			t.Fatalf("the same claim again: %v", err)
+		}
+		other := vibecards.Usage{App: "vibe-accounts", ExternalID: "acc-2"}
+		if _, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "d", Usage: other}); !errors.Is(err, vibecards.ErrCardInUse) {
+			t.Fatalf("a second thing: %v", err)
+		}
+		// Without exclusive the card may work for several things.
+		if card, err = client.AddUsage(ctx, "d", other); err != nil || len(card.Usages) != 2 {
+			t.Fatalf("AddUsage %+v %v", card, err)
+		}
+		if card, err = client.RemoveUsage(ctx, "d", other.App, other.ExternalID, "moved"); err != nil || len(card.Usages) != 1 {
+			t.Fatalf("RemoveUsage %+v %v", card, err)
 		}
 
 		g, err := client.IssueGrant(ctx, card.ID, &usage)
@@ -506,6 +606,55 @@ func TestTakeUsePresentConfirmReturn(t *testing.T) {
 			t.Fatalf("no code must be nil, nil: %+v %v", code, err)
 		}
 
+		card, err = client.RemoveUsage(ctx, card.ID, usage.App, usage.ExternalID, "account died")
+		if err != nil {
+			t.Fatalf("RemoveUsage: %v", err)
+		}
+		if card.InUse() || card.Owner.ID != "sub-owner" || card.Limits.Total.Minor != 30000 {
+			t.Fatalf("released %+v", card)
+		}
+
+		// Nothing free is left that matches: a and d work for other things,
+		// b is paused, c is not uk.
+		f.mu.Lock()
+		for _, id := range []string{"a", "d"} {
+			c, _ := f.find(id)
+			f.addUsage(c, &pb.Usage{App: "vibe-fb", ExternalId: "act-" + id}, caller{sub: "sub-other"})
+		}
+		f.mu.Unlock()
+		if _, err := client.ClaimFirst(ctx, vibecards.ClaimFirstInput{Filter: vibecards.Filter{Labels: []string{"uk"}}, Usage: usage}); !errors.Is(err, vibecards.ErrNoCardAvailable) {
+			t.Fatalf("nothing free: %v", err)
+		}
+
+		// A person's own token: a ticket is for services only.
+		if _, err := client.IssueGrant(vibecards.WithToken(context.Background(), "person-jwt"), card.ID, &usage); !errors.Is(err, vibecards.ErrNotAllowed) {
+			t.Fatalf("person grant: %v", err)
+		}
+		if _, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "nope", Usage: usage}); !errors.Is(err, vibecards.ErrNotFound) {
+			t.Fatalf("unknown card: %v", err)
+		}
+	})
+}
+
+// TestDeprecatedTakeAndReturnStillSpeak: HoldingService is deprecated but
+// served until vibe-cards removes it; its calls keep their wire.
+func TestDeprecatedTakeAndReturnStillSpeak(t *testing.T) {
+	codecs(t, func(t *testing.T, numeric bool) {
+		_, client := newServer(t, numeric)
+		ctx := vibecards.WithOnBehalf(vibecards.WithToken(context.Background(), scopedSA), "org-1", "sub-buyer")
+		// a: somebody else wins the race; b: paused; c: wrong label → d.
+		card, err := client.TakeFirst(ctx, vibecards.TakeFirstInput{
+			Filter: vibecards.Filter{Labels: []string{"uk", "google"}},
+			Limits: &vibecards.Limits{Total: ptr(vibecards.USD(30000))},
+			Usage:  &vibecards.Usage{App: "vibe-accounts", ExternalID: "acc-1"},
+		})
+		if err != nil {
+			t.Fatalf("TakeFirst: %v", err)
+		}
+		if card.ID != "d" || !card.HeldBy("sub-buyer") || card.Holder.TakenBy.Kind != vibecards.PrincipalService ||
+			card.Limits.Total.Minor != 30000 || card.UsageOf("vibe-accounts", "acc-1") == nil {
+			t.Fatalf("took %+v", card)
+		}
 		card, err = client.Return(ctx, card.ID, "account died")
 		if err != nil {
 			t.Fatalf("Return: %v", err)
@@ -513,14 +662,6 @@ func TestTakeUsePresentConfirmReturn(t *testing.T) {
 		if card.Held() || len(card.Usages) != 0 || card.LastHolding == nil || card.LastHolding.To == nil ||
 			card.LastHolding.Holder.ID != "sub-buyer" {
 			t.Fatalf("returned %+v", card)
-		}
-
-		// A person's own token: a ticket is for services only.
-		if _, err := client.IssueGrant(vibecards.WithToken(context.Background(), "person-jwt"), card.ID, &usage); !errors.Is(err, vibecards.ErrNotAllowed) {
-			t.Fatalf("person grant: %v", err)
-		}
-		if _, err := client.Take(ctx, vibecards.TakeInput{CardID: "nope"}); !errors.Is(err, vibecards.ErrNotFound) {
-			t.Fatalf("unknown card: %v", err)
 		}
 	})
 }
@@ -559,24 +700,34 @@ func TestShareAndSpendWire(t *testing.T) {
 // sentinels is every reason the client names. The drift test below fails
 // when the proto gains a reason this map (and so the client) lacks.
 var sentinels = map[vibecards.Reason]error{
-	vibecards.ReasonNotFound:            vibecards.ErrNotFound,
-	vibecards.ReasonNotAllowed:          vibecards.ErrNotAllowed,
-	vibecards.ReasonLimitReached:        vibecards.ErrLimitReached,
-	vibecards.ReasonInsufficientBalance: vibecards.ErrInsufficientBalance,
-	vibecards.ReasonIssuerUnsupported:   vibecards.ErrIssuerUnsupported,
-	vibecards.ReasonIssuerFailed:        vibecards.ErrIssuerFailed,
-	vibecards.ReasonCardNotActive:       vibecards.ErrCardNotActive,
-	vibecards.ReasonHeldByOther:         vibecards.ErrHeldByOther,
-	vibecards.ReasonNotSharedForUse:     vibecards.ErrNotSharedForUse,
-	vibecards.ReasonCooldown:            vibecards.ErrCooldown,
-	vibecards.ReasonGrantSpent:          vibecards.ErrGrantSpent,
-	vibecards.ReasonCardUnreadable:      vibecards.ErrCardUnreadable,
-	vibecards.ReasonInProgress:          vibecards.ErrInProgress,
-	vibecards.ReasonNotInPlan:           vibecards.ErrNotInPlan,
-	vibecards.ReasonTopUpDisabled:       vibecards.ErrTopUpDisabled,
-	vibecards.ReasonLabelExists:         vibecards.ErrLabelExists,
-	vibecards.ReasonRuleInvalid:         vibecards.ErrRuleInvalid,
-	vibecards.ReasonProfileInUse:        vibecards.ErrProfileInUse,
+	vibecards.ReasonNotFound:                 vibecards.ErrNotFound,
+	vibecards.ReasonNotAllowed:               vibecards.ErrNotAllowed,
+	vibecards.ReasonLimitReached:             vibecards.ErrLimitReached,
+	vibecards.ReasonInsufficientBalance:      vibecards.ErrInsufficientBalance,
+	vibecards.ReasonIssuerUnsupported:        vibecards.ErrIssuerUnsupported,
+	vibecards.ReasonIssuerFailed:             vibecards.ErrIssuerFailed,
+	vibecards.ReasonCardNotActive:            vibecards.ErrCardNotActive,
+	vibecards.ReasonHeldByOther:              vibecards.ErrHeldByOther,
+	vibecards.ReasonNotSharedForUse:          vibecards.ErrNotSharedForUse,
+	vibecards.ReasonCooldown:                 vibecards.ErrCooldown,
+	vibecards.ReasonGrantSpent:               vibecards.ErrGrantSpent,
+	vibecards.ReasonCardUnreadable:           vibecards.ErrCardUnreadable,
+	vibecards.ReasonInProgress:               vibecards.ErrInProgress,
+	vibecards.ReasonNotInPlan:                vibecards.ErrNotInPlan,
+	vibecards.ReasonTopUpDisabled:            vibecards.ErrTopUpDisabled,
+	vibecards.ReasonLabelExists:              vibecards.ErrLabelExists,
+	vibecards.ReasonRuleInvalid:              vibecards.ErrRuleInvalid,
+	vibecards.ReasonProfileInUse:             vibecards.ErrProfileInUse,
+	vibecards.ReasonDepositsNotOpen:          vibecards.ErrDepositsNotOpen,
+	vibecards.ReasonDepositAmountBusy:        vibecards.ErrDepositAmountBusy,
+	vibecards.ReasonPaymentsUnavailable:      vibecards.ErrPaymentsUnavailable,
+	vibecards.ReasonInvalidFilter:            vibecards.ErrInvalidFilter,
+	vibecards.ReasonDepositMethodUnavailable: vibecards.ErrDepositMethodUnavailable,
+	vibecards.ReasonDepositRateUnavailable:   vibecards.ErrDepositRateUnavailable,
+	vibecards.ReasonDepositNotQuotable:       vibecards.ErrDepositNotQuotable,
+	vibecards.ReasonTopUpAccountEmpty:        vibecards.ErrTopUpAccountEmpty,
+	vibecards.ReasonTopUpMoveOpen:            vibecards.ErrTopUpMoveOpen,
+	vibecards.ReasonCardInUse:                vibecards.ErrCardInUse,
 }
 
 // TestEveryProtoReasonHasAnError sends each cards.v2.ErrorReason through a
@@ -619,6 +770,11 @@ func TestRequestsAreStrictProtoJSON(t *testing.T) {
 		Holder: ptr(vibecards.Person("sub-1")), Usage: &vibecards.Usage{App: "x", ExternalID: "y"}})
 	if err != nil {
 		t.Fatalf("Take with every field: %v", err)
+	}
+	_, err = client.Claim(context.Background(), vibecards.ClaimInput{CardID: "c", Limits: &vibecards.Limits{Total: ptr(vibecards.USD(100))},
+		Usage: vibecards.Usage{App: "x", ExternalID: "y", URL: "u", Label: "l", Operator: ptr(vibecards.Person("sub-1"))}})
+	if err != nil {
+		t.Fatalf("Claim with every field: %v", err)
 	}
 	// The same server refuses an unknown field, so the check above is real.
 	raw, _ := json.Marshal(map[string]any{"cardId": "d", "nonsense": 1})
@@ -743,7 +899,8 @@ func TestEveryMethodSpeaksTheProto(t *testing.T) {
 		full := vibecards.Filter{Labels: []string{"uk"}, Owner: []string{"me"}, Holder: []string{"none"},
 			Status: []vibecards.CardStatus{vibecards.CardStatusActive}, SharedWith: []string{"sub"}, UpdatedSince: &since,
 			Query: "42", CardIDs: []string{"d"}, IssuerAccountIDs: []string{"acc"},
-			UsageApp: "vibe-fb", UsageExternalID: "act_1"}
+			UsageApp: "vibe-fb", UsageExternalID: "act_1", HasPlaces: ptr(true),
+			PlaceStates: []vibecards.PlaceState{vibecards.PlaceDead, vibecards.PlaceUnknown}, InUse: ptr(false)}
 		limits := &vibecards.Limits{Total: usd, PerTxn: usd}
 		calls := map[string]func() error{
 			"Issue": func() error {
@@ -763,7 +920,23 @@ func TestEveryMethodSpeaksTheProto(t *testing.T) {
 			"Close":       func() error { _, err := client.Close(ctx, "d", "r"); return err },
 			"Transfer":    func() error { _, err := client.Transfer(ctx, "d", vibecards.Person("sub-2"), "r"); return err },
 			"RemoveUsage": func() error { _, err := client.RemoveUsage(ctx, "d", "app", "ext", "r"); return err },
-			"Unshare":     func() error { _, err := client.Unshare(ctx, "s1", "s2"); return err },
+			"SetNote":     func() error { _, err := client.SetNote(ctx, "d", "BM is not created"); return err },
+			"AddUsage": func() error {
+				_, err := client.AddUsage(ctx, "d", vibecards.Usage{App: "a", ExternalID: "e", URL: "u", Label: "l",
+					Operator: ptr(vibecards.Person("sub")), AddedBy: ptr(vibecards.Person("ignored")), AddedAt: &since})
+				return err
+			},
+			"Claim": func() error {
+				_, err := client.Claim(ctx, vibecards.ClaimInput{CardID: "d", Limits: limits,
+					Usage: vibecards.Usage{App: "a", ExternalID: "e", URL: "u", Label: "l", Operator: ptr(vibecards.Person("sub")),
+						OnBehalfOf: ptr(vibecards.Person("ignored"))}})
+				return err
+			},
+			"BulkSetNote": func() error {
+				_, err := client.Bulk(ctx, vibecards.BulkInput{Filter: full, Action: vibecards.BulkSetNote, Note: "n"})
+				return err
+			},
+			"Unshare": func() error { _, err := client.Unshare(ctx, "s1", "s2"); return err },
 			"List": func() error {
 				_, err := client.List(ctx, vibecards.ListInput{Filter: full, Page: vibecards.Page{Size: 5, Token: "0"}, OrderBy: "-spent_today"})
 				return err
@@ -885,6 +1058,77 @@ func TestCanonicalOnBehalfWire(t *testing.T) {
 		want := caller{sub: "sub-buyer", org: "org-1", via: trustedSA}
 		if len(f.callers) != 2 || f.callers[0] != want || f.callers[1] != want {
 			t.Fatalf("callers %+v", f.callers)
+		}
+	})
+}
+
+// TestNotePlacesAndLabelColours: what the card picker shows — where a card
+// stands (worst first, how many in all, whether anything is connected), its
+// note, and each label's colour — decodes in both codecs; an unset note is
+// nil, not a zero note.
+func TestNotePlacesAndLabelColours(t *testing.T) {
+	codecs(t, func(t *testing.T, numeric bool) {
+		f, client := newServer(t, numeric)
+		ctx := context.Background()
+		seen := time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC)
+		f.mu.Lock()
+		d, _ := f.find("d")
+		d.Places = []*pb.CardPlace{
+			{Name: "BM Alpha · act_1", Url: "https://example.test/act_1", State: pb.PlaceState_PLACE_STATE_DEAD,
+				Link: pb.PlaceLink_PLACE_LINK_EXACT, Reason: "disabled", SeenAt: timestamppb.New(seen)},
+			{Name: "act_2", State: pb.PlaceState_PLACE_STATE_ALIVE, Link: pb.PlaceLink_PLACE_LINK_LAST4},
+		}
+		d.PlacesTotal = 5
+		f.mu.Unlock()
+
+		note, err := client.SetNote(WithPerson(ctx), "d", "  BM is not created ")
+		if err != nil || note == nil || note.Text != "BM is not created" || note.UpdatedBy.ID != "person-jwt" || note.UpdatedAt.IsZero() {
+			t.Fatalf("SetNote %+v %v", note, err)
+		}
+		list, err := client.List(ctx, vibecards.ListInput{Filter: vibecards.Filter{CardIDs: []string{"d"}}})
+		if err != nil || !list.PlacesConnected {
+			t.Fatalf("List %+v %v", list, err)
+		}
+		var got *vibecards.Card
+		for i := range list.Cards {
+			if list.Cards[i].ID == "d" {
+				got = &list.Cards[i]
+			}
+		}
+		if got == nil || got.PlacesTotal != 5 || len(got.Places) != 2 || got.Note == nil || got.Note.Text != "BM is not created" {
+			t.Fatalf("card %+v", got)
+		}
+		p := got.Places[0]
+		if p.Name != "BM Alpha · act_1" || p.URL != "https://example.test/act_1" || p.State != vibecards.PlaceDead ||
+			p.Link != vibecards.PlaceLinkExact || p.Reason != "disabled" || p.SeenAt == nil || !p.SeenAt.Equal(seen) {
+			t.Fatalf("place %+v", p)
+		}
+		if q := got.Places[1]; q.State != vibecards.PlaceAlive || q.Link != vibecards.PlaceLinkLast4 || q.SeenAt != nil || q.URL != "" {
+			t.Fatalf("second place %+v", q)
+		}
+		gone, err := client.SetNote(ctx, "d", "")
+		if err != nil || gone != nil {
+			t.Fatalf("note taken off %+v %v", gone, err)
+		}
+		a, err := client.Get(ctx, "a")
+		if err != nil || a.Note != nil || len(a.Places) != 0 || a.PlacesTotal != 0 {
+			t.Fatalf("a card with nothing %+v %v", a, err)
+		}
+
+		labels, err := client.ListLabels(ctx)
+		if err != nil || len(labels) != 2 || labels[0].Name != "uk" || labels[0].Color != 2 || labels[1].Color != 7 ||
+			labels[1].CardCount != 4 || labels[1].ID != "l-google" {
+			t.Fatalf("ListLabels %+v %v", labels, err)
+		}
+		for n, name := range pb.PlaceState_name {
+			if got := vibecards.PlaceState(n).String(); got != name {
+				t.Errorf("PlaceState %d: the client names it %q, the proto %q", n, got, name)
+			}
+		}
+		for n, name := range pb.PlaceLink_name {
+			if got := vibecards.PlaceLink(n).String(); got != name {
+				t.Errorf("PlaceLink %d: the client names it %q, the proto %q", n, got, name)
+			}
 		}
 	})
 }

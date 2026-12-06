@@ -595,13 +595,13 @@ const file_cards_v2_holding_proto_rawDesc = "" +
 	"externalId\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"9\n" +
 	"\x13RemoveUsageResponse\x12\"\n" +
-	"\x04card\x18\x01 \x01(\v2\x0e.cards.v2.CardR\x04card2\xd6\x02\n" +
+	"\x04card\x18\x01 \x01(\v2\x0e.cards.v2.CardR\x04card2\xdb\x02\n" +
 	"\x0eHoldingService\x125\n" +
 	"\x04Take\x12\x15.cards.v2.TakeRequest\x1a\x16.cards.v2.TakeResponse\x12;\n" +
 	"\x06Return\x12\x17.cards.v2.ReturnRequest\x1a\x18.cards.v2.ReturnResponse\x12A\n" +
 	"\bTransfer\x12\x19.cards.v2.TransferRequest\x1a\x1a.cards.v2.TransferResponse\x12A\n" +
 	"\bAddUsage\x12\x19.cards.v2.AddUsageRequest\x1a\x1a.cards.v2.AddUsageResponse\x12J\n" +
-	"\vRemoveUsage\x12\x1c.cards.v2.RemoveUsageRequest\x1a\x1d.cards.v2.RemoveUsageResponseB\xaa\x01\n" +
+	"\vRemoveUsage\x12\x1c.cards.v2.RemoveUsageRequest\x1a\x1d.cards.v2.RemoveUsageResponse\x1a\x03\x88\x02\x01B\xaa\x01\n" +
 	"\fcom.cards.v2B\fHoldingProtoP\x01ZKgithub.com/fox1ck-org/vibe-cards-client/v2/conformance/gen/cards/v2;cardsv2\xa2\x02\x03CXX\xaa\x02\bCards.V2\xca\x02\bCards\\V2\xe2\x02\x14Cards\\V2\\GPBMetadata\xea\x02\tCards::V2b\x06proto3"
 
 var (

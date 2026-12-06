@@ -11,7 +11,7 @@ type cardResponse struct {
 	Card *Card `json:"card"`
 }
 
-// IssueInput buys new cards. Issuing costs a fee every time; prefer taking a
+// IssueInput buys new cards. Issuing costs a fee every time; prefer claiming a
 // card the organisation already has.
 type IssueInput struct {
 	// One press of the button: a retry with the same id answers the cards of
@@ -30,6 +30,9 @@ type IssueInput struct {
 	IssuerAccountID string `json:"issuerAccountId,omitempty"`
 	HolderProfileID string `json:"holderProfileId,omitempty"`
 	// Put the cards straight into the owner's hands.
+	//
+	// Deprecated: holding goes away; a new card is its owner's — Claim it
+	// for the thing it pays for.
 	Take bool `json:"take,omitempty"`
 	// Frame the owner on their first card; see OwnerFrame.
 	OwnerFrame *OwnerFrame `json:"ownerFrame,omitempty"`
@@ -90,22 +93,29 @@ type CardList struct {
 	NextPageToken string
 	TotalCount    int32
 	// Distinct holders of a card the filter selects, over the whole result.
+	//
+	// Deprecated: holding goes away.
 	HolderCount int32
+	// The organisation has a places adapter connected: Card.Places is read
+	// for its live cards. false: nothing tells where cards stand — show no
+	// «where it stands» at all rather than «nowhere» on every card.
+	PlacesConnected bool
 }
 
 // List reads one page of the cards the filter selects among those the
 // caller can see.
 func (c *Client) List(ctx context.Context, in ListInput) (*CardList, error) {
 	var out struct {
-		Cards       []Card       `json:"cards"`
-		Page        pageResponse `json:"page"`
-		HolderCount int32        `json:"holderCount"`
+		Cards           []Card       `json:"cards"`
+		Page            pageResponse `json:"page"`
+		HolderCount     int32        `json:"holderCount"`
+		PlacesConnected bool         `json:"placesConnected"`
 	}
 	if err := c.call(ctx, cardService+"List", in, &out, false); err != nil {
 		return nil, err
 	}
 	return &CardList{Cards: out.Cards, NextPageToken: out.Page.NextPageToken,
-		TotalCount: out.Page.TotalCount, HolderCount: out.HolderCount}, nil
+		TotalCount: out.Page.TotalCount, HolderCount: out.HolderCount, PlacesConnected: out.PlacesConnected}, nil
 }
 
 // UpdateInput changes what a card's owner (or an admin) may change. Nil
@@ -166,6 +176,8 @@ type BulkInput struct {
 	Limits *Limits    `json:"limits,omitempty"`
 	Labels []string   `json:"labels,omitempty"`
 	Reason string     `json:"reason,omitempty"`
+	// BulkSetNote: the note each card gets; empty takes it off.
+	Note string `json:"note,omitempty"`
 }
 
 // BulkResult counts what happened; one card's refusal does not stop the
@@ -230,6 +242,19 @@ func (c *Client) GetBulkOperation(ctx context.Context, operationID string) (*Bul
 		return nil, err
 	}
 	return out.Operation, nil
+}
+
+// SetNote writes the card's one note, seen by everybody who sees the card;
+// an empty text takes it off (the answer is then nil). Whoever may change
+// the card writes it; every write is in the card's journal.
+func (c *Client) SetNote(ctx context.Context, cardID, text string) (*CardNote, error) {
+	var out struct {
+		Note *CardNote `json:"note"`
+	}
+	if err := c.call(ctx, cardService+"SetNote", map[string]string{"cardId": cardID, "text": text}, &out, false); err != nil {
+		return nil, err
+	}
+	return out.Note, nil
 }
 
 // RevealedNumber is a card's number shown to a PERSON, on the record.

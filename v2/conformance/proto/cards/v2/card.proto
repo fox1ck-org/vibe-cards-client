@@ -77,6 +77,15 @@ service CardService {
   // filter.updated_since it is the feed a client that pulls instead of
   // subscribing keeps itself fresh with.
   rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
+  // SetNote writes the card's one note (Card.note); an empty text takes it
+  // off.
+  rpc SetNote(SetNoteRequest) returns (SetNoteResponse);
+  // AddUsage records where the card works with no holding. exclusive claims
+  // the card for this one thing: refused with ERROR_REASON_CARD_IN_USE when
+  // the card already has a live usage of another (app, external_id).
+  rpc AddUsage(CardServiceAddUsageRequest) returns (CardServiceAddUsageResponse);
+  // RemoveUsage forgets one usage, and only that one.
+  rpc RemoveUsage(CardServiceRemoveUsageRequest) returns (CardServiceRemoveUsageResponse);
 }
 
 // Card is a card as everyone sees it, whichever issuer made it. It never
@@ -98,7 +107,7 @@ message Card {
   string status_note = 9;
   Principal owner = 10;
   // Who has the card now. Unset: nobody — the card is its owner's.
-  optional Holding holder = 11;
+  optional Holding holder = 11 [deprecated = true];
   // Label names.
   repeated string labels = 12;
   Limits limits = 13;
@@ -123,7 +132,7 @@ message Card {
   optional Money daily_limit = 21;
   // The card's most recent closed holding: who had it last and until when.
   // Unset when nobody ever held it. The whole history is ListChanges.
-  optional Holding last_holding = 22;
+  optional Holding last_holding = 22 [deprecated = true];
   // Why the card has the status it has, as a fact a program can act on
   // (status_note is the same thing in words for a person). UNSPECIFIED when
   // there is nothing to explain: an ACTIVE or CREATING card, a FAILED one, a
@@ -139,6 +148,30 @@ message Card {
   // read into the platform. Unset: never synced since it was issued. A
   // client says how old the numbers are by it.
   optional google.protobuf.Timestamp synced_at = 26;
+  // The card's note (CardService.SetNote); unset when it has none.
+  optional CardNote note = 33;
+  // Where the card stands: up to three places, the worst state first.
+  repeated CardPlace places = 34;
+  // How many places the card stands in, all of them.
+  int32 places_total = 35;
+}
+
+// CardNote is the one note of a card, seen by everybody who sees the card.
+message CardNote {
+  string text = 1;
+  Principal updated_by = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+// CardPlace is one place a card stands in, in the words of the
+// organisation's places adapter (card.places.v1).
+message CardPlace {
+  string name = 1;
+  string url = 2;
+  PlaceState state = 3;
+  PlaceLink link = 4;
+  string reason = 5;
+  google.protobuf.Timestamp seen_at = 6;
 }
 
 // CardStatusReason says WHY a card is not simply ACTIVE — who stopped it and
@@ -186,8 +219,10 @@ message Limits {
 }
 
 // Holding is who has the card now and since when; closed holdings are the
-// card's history.
+// card's history. Deprecated: holding goes away.
 message Holding {
+  option deprecated = true;
+
   Principal holder = 1;
   // Who put the card in the holder's hands: the holder themselves, an admin,
   // or a service acting for the holder.
@@ -215,6 +250,9 @@ message Usage {
   // The holder the usage was added for, when somebody else added it (a
   // service, or a person acting for the holder). Filled by the server.
   optional Principal on_behalf_of = 7;
+  // The person who runs the thing the card pays for — the buyer of the ad
+  // account — as the client says (a person, KIND_PERSON).
+  optional Principal operator = 8;
 }
 
 message IssueRequest {
@@ -285,11 +323,13 @@ message ListResponse {
   PageResponse page = 2;
   // Distinct people and services holding a card the filter selects (over
   // the whole result, not the page).
-  int32 holder_count = 3;
+  int32 holder_count = 3 [deprecated = true];
   // holder_count by kind: the people among them, and the services
   // (holder_people + holder_services = holder_count).
-  int32 holder_people = 4;
-  int32 holder_services = 5;
+  int32 holder_people = 4 [deprecated = true];
+  int32 holder_services = 5 [deprecated = true];
+  // The organisation has a places adapter connected: Card.places is read.
+  bool places_connected = 6;
 }
 
 message UpdateRequest {
@@ -343,6 +383,8 @@ enum BulkAction {
   // Uses BulkRequest.labels.
   BULK_ACTION_ADD_LABELS = 5;
   BULK_ACTION_REMOVE_LABELS = 6;
+  // Uses BulkRequest.note.
+  BULK_ACTION_SET_NOTE = 7;
 }
 
 message BulkRequest {
@@ -356,6 +398,7 @@ message BulkRequest {
   Limits limits = 3;
   repeated string labels = 4;
   string reason = 5;
+  string note = 6 [(buf.validate.field).string.max_len = 500];
 }
 
 message BulkResponse {
@@ -474,4 +517,35 @@ message CardChange {
   // for a reveal).
   string summary = 6;
   google.protobuf.Timestamp at = 7;
+}
+
+message SetNoteRequest {
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  string text = 2 [(buf.validate.field).string.max_len = 500];
+}
+
+message SetNoteResponse {
+  optional CardNote note = 1;
+}
+
+message CardServiceAddUsageRequest {
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  Usage usage = 2 [(buf.validate.field).required = true];
+  bool exclusive = 3;
+  optional Limits limits = 4;
+}
+
+message CardServiceAddUsageResponse {
+  Card card = 1;
+}
+
+message CardServiceRemoveUsageRequest {
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  string app = 2 [(buf.validate.field).string.min_len = 1];
+  string external_id = 3 [(buf.validate.field).string.min_len = 1];
+  string reason = 4;
+}
+
+message CardServiceRemoveUsageResponse {
+  Card card = 1;
 }

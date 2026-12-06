@@ -14,7 +14,11 @@ option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
 // USE — or Issue a new one. There is no stock, no "free card", no draw from a
 // pool: a client that wants "a card labelled uk with at least $500 left"
 // asks CardService.List with that filter and takes the one it picks.
+//
+// Deprecated: holding goes away (vibe-cards #303). Where a card works is
+// CardService.AddUsage / RemoveUsage.
 service HoldingService {
+  option deprecated = true;
   // Take puts a card in the holder's hands. The card must be ACTIVE, held by
   // nobody else (ERROR_REASON_HELD_BY_OTHER), and the holder's own or shared
   // with the holder for USE (ERROR_REASON_NOT_SHARED_FOR_USE). Taking a card

@@ -47,6 +47,8 @@ const (
 )
 
 // HoldingServiceClient is a client for the cards.v2.HoldingService service.
+//
+// Deprecated: do not use.
 type HoldingServiceClient interface {
 	// Take puts a card in the holder's hands. The card must be ACTIVE, held by
 	// nobody else (ERROR_REASON_HELD_BY_OTHER), and the holder's own or shared
@@ -78,6 +80,8 @@ type HoldingServiceClient interface {
 //
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
+//
+// Deprecated: do not use.
 func NewHoldingServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) HoldingServiceClient {
 	baseURL = strings.TrimRight(baseURL, "/")
 	holdingServiceMethods := v2.File_cards_v2_holding_proto.Services().ByName("HoldingService").Methods()
@@ -150,6 +154,8 @@ func (c *holdingServiceClient) RemoveUsage(ctx context.Context, req *connect.Req
 }
 
 // HoldingServiceHandler is an implementation of the cards.v2.HoldingService service.
+//
+// Deprecated: do not use.
 type HoldingServiceHandler interface {
 	// Take puts a card in the holder's hands. The card must be ACTIVE, held by
 	// nobody else (ERROR_REASON_HELD_BY_OTHER), and the holder's own or shared
@@ -179,6 +185,8 @@ type HoldingServiceHandler interface {
 //
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
+//
+// Deprecated: do not use.
 func NewHoldingServiceHandler(svc HoldingServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	holdingServiceMethods := v2.File_cards_v2_holding_proto.Services().ByName("HoldingService").Methods()
 	holdingServiceTakeHandler := connect.NewUnaryHandler(

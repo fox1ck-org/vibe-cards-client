@@ -57,6 +57,12 @@ const (
 	CardServiceRevealNumberProcedure = "/cards.v2.CardService/RevealNumber"
 	// CardServiceListChangesProcedure is the fully-qualified name of the CardService's ListChanges RPC.
 	CardServiceListChangesProcedure = "/cards.v2.CardService/ListChanges"
+	// CardServiceSetNoteProcedure is the fully-qualified name of the CardService's SetNote RPC.
+	CardServiceSetNoteProcedure = "/cards.v2.CardService/SetNote"
+	// CardServiceAddUsageProcedure is the fully-qualified name of the CardService's AddUsage RPC.
+	CardServiceAddUsageProcedure = "/cards.v2.CardService/AddUsage"
+	// CardServiceRemoveUsageProcedure is the fully-qualified name of the CardService's RemoveUsage RPC.
+	CardServiceRemoveUsageProcedure = "/cards.v2.CardService/RemoveUsage"
 )
 
 // CardServiceClient is a client for the cards.v2.CardService service.
@@ -119,6 +125,15 @@ type CardServiceClient interface {
 	// filter.updated_since it is the feed a client that pulls instead of
 	// subscribing keeps itself fresh with.
 	ListChanges(context.Context, *connect.Request[v2.ListChangesRequest]) (*connect.Response[v2.ListChangesResponse], error)
+	// SetNote writes the card's one note (Card.note); an empty text takes it
+	// off.
+	SetNote(context.Context, *connect.Request[v2.SetNoteRequest]) (*connect.Response[v2.SetNoteResponse], error)
+	// AddUsage records where the card works with no holding. exclusive claims
+	// the card for this one thing: refused with ERROR_REASON_CARD_IN_USE when
+	// the card already has a live usage of another (app, external_id).
+	AddUsage(context.Context, *connect.Request[v2.CardServiceAddUsageRequest]) (*connect.Response[v2.CardServiceAddUsageResponse], error)
+	// RemoveUsage forgets one usage, and only that one.
+	RemoveUsage(context.Context, *connect.Request[v2.CardServiceRemoveUsageRequest]) (*connect.Response[v2.CardServiceRemoveUsageResponse], error)
 }
 
 // NewCardServiceClient constructs a client for the cards.v2.CardService service. By default, it
@@ -198,6 +213,24 @@ func NewCardServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(cardServiceMethods.ByName("ListChanges")),
 			connect.WithClientOptions(opts...),
 		),
+		setNote: connect.NewClient[v2.SetNoteRequest, v2.SetNoteResponse](
+			httpClient,
+			baseURL+CardServiceSetNoteProcedure,
+			connect.WithSchema(cardServiceMethods.ByName("SetNote")),
+			connect.WithClientOptions(opts...),
+		),
+		addUsage: connect.NewClient[v2.CardServiceAddUsageRequest, v2.CardServiceAddUsageResponse](
+			httpClient,
+			baseURL+CardServiceAddUsageProcedure,
+			connect.WithSchema(cardServiceMethods.ByName("AddUsage")),
+			connect.WithClientOptions(opts...),
+		),
+		removeUsage: connect.NewClient[v2.CardServiceRemoveUsageRequest, v2.CardServiceRemoveUsageResponse](
+			httpClient,
+			baseURL+CardServiceRemoveUsageProcedure,
+			connect.WithSchema(cardServiceMethods.ByName("RemoveUsage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -214,6 +247,9 @@ type cardServiceClient struct {
 	getBulkOperation *connect.Client[v2.GetBulkOperationRequest, v2.GetBulkOperationResponse]
 	revealNumber     *connect.Client[v2.RevealNumberRequest, v2.RevealNumberResponse]
 	listChanges      *connect.Client[v2.ListChangesRequest, v2.ListChangesResponse]
+	setNote          *connect.Client[v2.SetNoteRequest, v2.SetNoteResponse]
+	addUsage         *connect.Client[v2.CardServiceAddUsageRequest, v2.CardServiceAddUsageResponse]
+	removeUsage      *connect.Client[v2.CardServiceRemoveUsageRequest, v2.CardServiceRemoveUsageResponse]
 }
 
 // Issue calls cards.v2.CardService.Issue.
@@ -269,6 +305,21 @@ func (c *cardServiceClient) RevealNumber(ctx context.Context, req *connect.Reque
 // ListChanges calls cards.v2.CardService.ListChanges.
 func (c *cardServiceClient) ListChanges(ctx context.Context, req *connect.Request[v2.ListChangesRequest]) (*connect.Response[v2.ListChangesResponse], error) {
 	return c.listChanges.CallUnary(ctx, req)
+}
+
+// SetNote calls cards.v2.CardService.SetNote.
+func (c *cardServiceClient) SetNote(ctx context.Context, req *connect.Request[v2.SetNoteRequest]) (*connect.Response[v2.SetNoteResponse], error) {
+	return c.setNote.CallUnary(ctx, req)
+}
+
+// AddUsage calls cards.v2.CardService.AddUsage.
+func (c *cardServiceClient) AddUsage(ctx context.Context, req *connect.Request[v2.CardServiceAddUsageRequest]) (*connect.Response[v2.CardServiceAddUsageResponse], error) {
+	return c.addUsage.CallUnary(ctx, req)
+}
+
+// RemoveUsage calls cards.v2.CardService.RemoveUsage.
+func (c *cardServiceClient) RemoveUsage(ctx context.Context, req *connect.Request[v2.CardServiceRemoveUsageRequest]) (*connect.Response[v2.CardServiceRemoveUsageResponse], error) {
+	return c.removeUsage.CallUnary(ctx, req)
 }
 
 // CardServiceHandler is an implementation of the cards.v2.CardService service.
@@ -331,6 +382,15 @@ type CardServiceHandler interface {
 	// filter.updated_since it is the feed a client that pulls instead of
 	// subscribing keeps itself fresh with.
 	ListChanges(context.Context, *connect.Request[v2.ListChangesRequest]) (*connect.Response[v2.ListChangesResponse], error)
+	// SetNote writes the card's one note (Card.note); an empty text takes it
+	// off.
+	SetNote(context.Context, *connect.Request[v2.SetNoteRequest]) (*connect.Response[v2.SetNoteResponse], error)
+	// AddUsage records where the card works with no holding. exclusive claims
+	// the card for this one thing: refused with ERROR_REASON_CARD_IN_USE when
+	// the card already has a live usage of another (app, external_id).
+	AddUsage(context.Context, *connect.Request[v2.CardServiceAddUsageRequest]) (*connect.Response[v2.CardServiceAddUsageResponse], error)
+	// RemoveUsage forgets one usage, and only that one.
+	RemoveUsage(context.Context, *connect.Request[v2.CardServiceRemoveUsageRequest]) (*connect.Response[v2.CardServiceRemoveUsageResponse], error)
 }
 
 // NewCardServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -406,6 +466,24 @@ func NewCardServiceHandler(svc CardServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(cardServiceMethods.ByName("ListChanges")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cardServiceSetNoteHandler := connect.NewUnaryHandler(
+		CardServiceSetNoteProcedure,
+		svc.SetNote,
+		connect.WithSchema(cardServiceMethods.ByName("SetNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cardServiceAddUsageHandler := connect.NewUnaryHandler(
+		CardServiceAddUsageProcedure,
+		svc.AddUsage,
+		connect.WithSchema(cardServiceMethods.ByName("AddUsage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cardServiceRemoveUsageHandler := connect.NewUnaryHandler(
+		CardServiceRemoveUsageProcedure,
+		svc.RemoveUsage,
+		connect.WithSchema(cardServiceMethods.ByName("RemoveUsage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/cards.v2.CardService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CardServiceIssueProcedure:
@@ -430,6 +508,12 @@ func NewCardServiceHandler(svc CardServiceHandler, opts ...connect.HandlerOption
 			cardServiceRevealNumberHandler.ServeHTTP(w, r)
 		case CardServiceListChangesProcedure:
 			cardServiceListChangesHandler.ServeHTTP(w, r)
+		case CardServiceSetNoteProcedure:
+			cardServiceSetNoteHandler.ServeHTTP(w, r)
+		case CardServiceAddUsageProcedure:
+			cardServiceAddUsageHandler.ServeHTTP(w, r)
+		case CardServiceRemoveUsageProcedure:
+			cardServiceRemoveUsageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -481,4 +565,16 @@ func (UnimplementedCardServiceHandler) RevealNumber(context.Context, *connect.Re
 
 func (UnimplementedCardServiceHandler) ListChanges(context.Context, *connect.Request[v2.ListChangesRequest]) (*connect.Response[v2.ListChangesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cards.v2.CardService.ListChanges is not implemented"))
+}
+
+func (UnimplementedCardServiceHandler) SetNote(context.Context, *connect.Request[v2.SetNoteRequest]) (*connect.Response[v2.SetNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cards.v2.CardService.SetNote is not implemented"))
+}
+
+func (UnimplementedCardServiceHandler) AddUsage(context.Context, *connect.Request[v2.CardServiceAddUsageRequest]) (*connect.Response[v2.CardServiceAddUsageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cards.v2.CardService.AddUsage is not implemented"))
+}
+
+func (UnimplementedCardServiceHandler) RemoveUsage(context.Context, *connect.Request[v2.CardServiceRemoveUsageRequest]) (*connect.Response[v2.CardServiceRemoveUsageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cards.v2.CardService.RemoveUsage is not implemented"))
 }

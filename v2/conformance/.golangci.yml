@@ -1,0 +1,9 @@
+version: "2"
+linters:
+  exclusions:
+    rules:
+      # The conformance test proves the wire of the deprecated holding calls
+      # (Take, Return, Transfer, Card.Holder) until vibe-cards removes them.
+      - path: conformance_test\.go
+        linters: [staticcheck]
+        text: "SA1019"
