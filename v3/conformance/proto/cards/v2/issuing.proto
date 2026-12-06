@@ -1,0 +1,1483 @@
+syntax = "proto3";
+
+package cards.v2;
+
+import "buf/validate/validate.proto";
+import "cards/v2/card.proto";
+import "cards/v2/common.proto";
+import "cards/v2/rule.proto";
+import "cards/v2/topup.proto";
+import "google/protobuf/timestamp.proto";
+import "vibe/api/v1/api.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
+
+// IssuingService is how the organisation issues: from the platform's
+// accounts (the default, paid by tariff) or from its own (an enterprise
+// option); the issuer's fee terms; the organisation's balance; the optional
+// top-up module; the holder data cards are presented with.
+//
+// An issuer is a plugin behind the provider port: its kind is a string from
+// the registry ("brocard", "fbm", "adhunt"), never an enum here, and what it
+// can do is its `capabilities` — a new issuer changes no proto.
+//
+// admin: everything; viewer: reads; member: ListBins (to issue), the
+// report_time_zone of GetSettings (every other settings field is empty to a
+// member), their own frame, and GetMe — which anyone signed in may ask.
+service IssuingService {
+  option (vibe.api.v1.service) = {
+    visibility: VISIBILITY_PUBLIC
+    stability: STABILITY_BETA
+  };
+  // Provider-scoped delivery credentials, hash-only at rest. Minting leaves
+  // existing tokens valid; revoke only after the new URL receives deliveries.
+  rpc MintWebhookToken(MintWebhookTokenRequest) returns (MintWebhookTokenResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // RevokeWebhookToken stops a webhook token from admitting deliveries.
+  rpc RevokeWebhookToken(RevokeWebhookTokenRequest) returns (RevokeWebhookTokenResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // GetSettings reads how the organization issues; a member gets only the
+  // report_time_zone.
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // UpdateSettings changes the mode, the default account, the report time
+  // zone and the top-up strategy. OWN needs the plan's custom-issuers
+  // feature (ERROR_REASON_NOT_IN_PLAN).
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // ListAccounts is the organisation's own issuer accounts (OWN mode). In
+  // PLATFORM mode it is empty: the organisation does not see the platform's.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ConnectAccount stores an issuer key (encrypted; only the service reads
+  // it) and checks it with the issuer. With validate_only it checks and
+  // stores nothing — the onboarding's "check the connection".
+  rpc ConnectAccount(ConnectAccountRequest) returns (ConnectAccountResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // DisconnectAccount stops issuing from an account. Its cards stay and keep
+  // syncing until closed.
+  rpc DisconnectAccount(DisconnectAccountRequest) returns (DisconnectAccountResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // ListBins is what can be issued: BIN, network, currency, how fast, what
+  // the issuer can do with it, and what it costs (fee terms plus the
+  // platform's price) — the price is known before the press.
+  rpc ListBins(ListBinsRequest) returns (ListBinsResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_issuing_list_bins", title: "БИНы"}
+      summary: "БИНы, из которых можно выпустить карту, и их результаты."
+      scope: "cards:read"
+      errors: "issuer_failed"
+      help: "guides/issue-card"
+    };
+  }
+  // ListFeeTerms is the issuer's conditions as numbers. No row for a kind
+  // means unknown; a row with zero means free.
+  rpc ListFeeTerms(ListFeeTermsRequest) returns (ListFeeTermsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // SetFeeTerms replaces the MANUAL terms of one account and BIN ("" = the
+  // whole account). Terms the provider reports (source PROVIDER) are the
+  // adapter's and are not written here.
+  rpc SetFeeTerms(SetFeeTermsRequest) returns (SetFeeTermsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // LinkMemberAccount says whose a member account at an issuer that keeps
+  // one per person (Brocard's users) is. The account's cards and their spend
+  // follow the person from the next card sync. A person keeps one account
+  // per issuer: a second one is refused, not moved over. Administrators only.
+  rpc LinkMemberAccount(LinkMemberAccountRequest) returns (LinkMemberAccountResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // GetBalance is the organisation's balance with the platform (PLATFORM
+  // mode only): what issues and spend are paid from.
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListBalanceEntries is that balance's ledger.
+  rpc ListBalanceEntries(ListBalanceEntriesRequest) returns (ListBalanceEntriesResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListBalanceEvents is the organisation's money as a feed (administrators
+  // and viewers): every movement, numbered per organisation in commit order
+  // with no gaps. A consumer keeps the last seq it read and asks for what
+  // came after; reading until seq reaches head_seq is a complete snapshot.
+  rpc ListBalanceEvents(ListBalanceEventsRequest) returns (ListBalanceEventsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListPersonBalances is what each person holds of the balance: their
+  // budget and what is on the cards they own. A member sees only their own.
+  rpc ListPersonBalances(ListPersonBalancesRequest) returns (ListPersonBalancesResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // GetDepositCode is the code the organisation writes in a transfer to its
+  // balance (PLATFORM mode, admin), so the deposit finds it.
+  rpc GetDepositCode(GetDepositCodeRequest) returns (GetDepositCodeResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // CreateDeposit opens a top-up of the balance (PLATFORM mode, admin),
+  // paid by one of ListDepositMethods (USDT on TRON at par, or TRX at a
+  // quoted rate): the address and the exact amount to send in the asset.
+  // What arrives is credited less the fee once the network confirms it and
+  // the payment is accepted. request_id makes it exactly-once.
+  // Not open → failed_precondition ERROR_REASON_DEPOSITS_NOT_OPEN; a method
+  // not taken → ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE.
+  rpc CreateDeposit(CreateDepositRequest) returns (CreateDepositResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListDepositMethods is how the organisation may pay a top-up, the
+  // default first; empty while top-ups by invoice are not open.
+  rpc ListDepositMethods(ListDepositMethodsRequest) returns (ListDepositMethodsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // QuoteDeposit changes how an awaiting top-up is paid, or quotes a
+  // floating method (TRX) again after quote_expires_at; the address stays.
+  // Not awaiting → ERROR_REASON_DEPOSIT_NOT_QUOTABLE; no fresh rate →
+  // ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE.
+  rpc QuoteDeposit(QuoteDepositRequest) returns (QuoteDepositResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListDeposits is the organisation's top-ups, newest first.
+  rpc ListDeposits(ListDepositsRequest) returns (ListDepositsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // GetDepositTerms is what a top-up costs and its bounds — shown before
+  // the organisation opens one.
+  rpc GetDepositTerms(GetDepositTermsRequest) returns (GetDepositTermsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // TopUp moves money to a person's account at the issuer, when the top-up
+  // module is on in MANUAL or THRESHOLD mode and the issuer can move funds
+  // (ERROR_REASON_TOPUP_DISABLED otherwise).
+  rpc TopUp(TopUpRequest) returns (TopUpResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // Holder data: the name and address cards are presented with, chosen per
+  // card, else per BIN, else per issuer account, else the organisation's
+  // default. A general merchant (AVS) concern, nothing specific to any one.
+  rpc ListHolderProfiles(ListHolderProfilesRequest) returns (ListHolderProfilesResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // SaveHolderProfile creates (empty id) or replaces a profile and where it
+  // applies.
+  rpc SaveHolderProfile(SaveHolderProfileRequest) returns (SaveHolderProfileResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ArchiveHolderProfile refuses a profile something still resolves to
+  // (ERROR_REASON_PROFILE_IN_USE).
+  rpc ArchiveHolderProfile(ArchiveHolderProfileRequest) returns (ArchiveHolderProfileResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // People's frames: what a member may issue on their own — which issuer,
+  // how many cards, how large, how much in all. Breaking one answers
+  // limit_reached (vibe.api.v1). An administrator is never held to a frame.
+  // ListPersonLimits: every frame for an administrator, a viewer or a
+  // frame seeder, a member's own for a member.
+  rpc ListPersonLimits(ListPersonLimitsRequest) returns (ListPersonLimitsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // SavePersonLimits sets one person's frame (administrator). A frame
+  // seeder (one of our services, scope frames:seed) creates one only where
+  // none exists; a person who has a frame keeps it, and the answer is that
+  // frame.
+  rpc SavePersonLimits(SavePersonLimitsRequest) returns (SavePersonLimitsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // DeletePersonLimits lifts it (administrator).
+  rpc DeletePersonLimits(DeletePersonLimitsRequest) returns (DeletePersonLimitsResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // Autobalance: per person, keep their account at the issuer near a target —
+  // topped up from the funding account below `below`, the surplus withdrawn
+  // above `above` — every 15 minutes, where the issuer can move funds.
+  // ListAutoBalanceRules / ListAutoBalanceMoves: administrator or viewer.
+  rpc ListAutoBalanceRules(ListAutoBalanceRulesRequest) returns (ListAutoBalanceRulesResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // SaveAutoBalanceRule sets one person's rule (administrator); one per person.
+  rpc SaveAutoBalanceRule(SaveAutoBalanceRuleRequest) returns (SaveAutoBalanceRuleResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // SetAutoBalanceRuleEnabled switches a rule on or off, keeping its numbers.
+  rpc SetAutoBalanceRuleEnabled(SetAutoBalanceRuleEnabledRequest) returns (SetAutoBalanceRuleEnabledResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // DeleteAutoBalanceRule removes it (administrator). Its moves stay.
+  rpc DeleteAutoBalanceRule(DeleteAutoBalanceRuleRequest) returns (DeleteAutoBalanceRuleResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListAutoBalanceMoves is the ledger of money moved on people's accounts —
+  // the sweep's and the administrators' — newest first.
+  rpc ListAutoBalanceMoves(ListAutoBalanceMovesRequest) returns (ListAutoBalanceMovesResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+
+  // GetMe is the caller as this service judges them — under «Действовать
+  // как» the person acted as, never the token's owner: their role, which is
+  // what a screen offers, and what they can still spend. Anyone signed in.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // RequestOpening asks the platform's operator to open the organisation:
+  // an administrator of a PLATFORM organisation that is not open yet
+  // (GetMe.awaiting_opening). Until it is opened the organisation reads
+  // everything — the cabinet, the fee on a top-up — and its money and cards
+  // wait. The operator sees the request and the questionnaire on «Клиенты
+  // платформы» and is notified. Asking again keeps the first time and the
+  // first answers; an open organisation has nothing to ask.
+  rpc RequestOpening(RequestOpeningRequest) returns (RequestOpeningResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // GetSupportWidget is the support chat of the cabinet for the person signed
+  // in to it: the widget that serves the cabinet's page and a short-lived
+  // identity token signed for them by the support block (the cabinet's
+  // support port), so they write under their own name and the cabinet never
+  // holds the widget's secret. An empty answer = no chat (the port is not
+  // connected, no widget serves the page, the plan lacks it, a key asked).
+  // Ask again before expires_at.
+  rpc GetSupportWidget(GetSupportWidgetRequest) returns (GetSupportWidgetResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+  // ListPersonHistory is one person's story in the organisation, newest
+  // first: their frame changed (each field old → new, who, when), a rule
+  // tripped on their cards (what it saw, the limit, cards paused) and lifted
+  // (cards resumed), cards issued to them and closed. An administrator or a
+  // viewer.
+  rpc ListPersonHistory(ListPersonHistoryRequest) returns (ListPersonHistoryResponse) {
+    option (vibe.api.v1.method) = {visibility: VISIBILITY_INTERNAL};
+  }
+}
+
+// IssueMode is whose issuer accounts the organization issues from.
+enum IssueMode {
+  // Not set.
+  ISSUE_MODE_UNSPECIFIED = 0;
+  // The platform's accounts: the platform picks the issuer, the
+  // organisation pays issues and spend from its balance with the platform
+  // and never sees the issuer — only BIN and network.
+  ISSUE_MODE_PLATFORM = 1;
+  // The organisation's own issuer accounts (enterprise): its money stays at
+  // its issuers, and it picks the issuer.
+  ISSUE_MODE_OWN = 2;
+}
+
+// IssuingSettings is how the organization issues.
+message IssuingSettings {
+  // How the organization issues.
+  IssueMode mode = 1;
+  // OWN mode: the account Issue uses when none is named.
+  string default_issuer_account_id = 2;
+  // IANA ("Europe/Kyiv"): what "today" means in spend and rules.
+  string report_time_zone = 3;
+  // The top-up module's strategy.
+  TopUpStrategy top_up = 4;
+  // Filled by the server: what the plan allows.
+  bool custom_issuers_available = 5;
+  // Filled by the server: whether an active issuer account can move funds.
+  bool top_up_available = 6;
+}
+
+// TopUpStrategy is the optional module that funds people's accounts at the
+// issuer — only where the issuer can move funds.
+message TopUpStrategy {
+  // The module is off.
+  message Off {}
+  // A person (admin) tops up by hand with TopUp.
+  message Manual {}
+  // When a person's account falls below `below`, it is topped up to `up_to`.
+  message Threshold {
+    // Top up when the account falls below this.
+    Money below = 1;
+    // Top up to this.
+    Money up_to = 2;
+  }
+  // The way the account is topped up.
+  oneof s {
+    // No top-ups.
+    Off off = 1;
+    // Top-ups by hand with TopUp.
+    Manual manual = 2;
+    // Top-ups below a threshold.
+    Threshold threshold = 3;
+  }
+}
+
+// GetSettingsRequest takes no fields.
+message GetSettingsRequest {}
+
+// GetSettingsResponse carries the settings.
+message GetSettingsResponse {
+  // The settings; a member gets only report_time_zone.
+  IssuingSettings settings = 1;
+}
+
+// UpdateSettingsRequest changes the fields that are set.
+message UpdateSettingsRequest {
+  // Unset keeps the mode.
+  optional IssueMode mode = 1;
+  // Unset keeps the default account.
+  optional string default_issuer_account_id = 2;
+  // Unset keeps the time zone. Only the platform's zone is accepted for now
+  // (ERROR_REASON_NOT_IN_PLAN otherwise).
+  optional string report_time_zone = 3;
+  // Unset keeps the strategy. Threshold is refused for now
+  // (ERROR_REASON_NOT_IN_PLAN).
+  optional TopUpStrategy top_up = 4;
+}
+
+// UpdateSettingsResponse carries the settings after the change.
+message UpdateSettingsResponse {
+  // The settings.
+  IssuingSettings settings = 1;
+}
+
+// IssuerAccount is one account at an issuer that cards are issued from.
+message IssuerAccount {
+  // Owner is whose account it is.
+  enum Owner {
+    // Not set.
+    OWNER_UNSPECIFIED = 0;
+    // One of the platform's accounts.
+    OWNER_PLATFORM = 1;
+    // The organisation's own.
+    OWNER_ORG = 2;
+  }
+  // The account's id.
+  string id = 1;
+  // Whose account it is.
+  Owner owner = 2;
+  // The issuer kind from the registry: "brocard", "fbm", "adhunt", ….
+  string kind = 3;
+  // What the issuer can do: "issue", "pause", "close", "limit_total",
+  // "limit_per_txn", "rename", "number", "three_ds", "move_funds",
+  // "bin_catalog".
+  repeated string capabilities = 4;
+  // The account's balance at the issuer, as last read.
+  Money balance = 5;
+  // Issue uses this account when none is named.
+  bool is_default = 6;
+  // The account's name.
+  string name = 7;
+  // Cards issued from this account that are not closed.
+  int32 card_count = 8;
+  // When the balance runs out at the last 7 days' average daily spend on
+  // this account's cards. Unset: nothing was spent, or the balance is unknown.
+  optional google.protobuf.Timestamp runs_out_at = 9;
+}
+
+// ListAccountsRequest takes no fields.
+message ListAccountsRequest {}
+
+// ListAccountsResponse carries the accounts.
+message ListAccountsResponse {
+  // The organization's own issuer accounts; empty in PLATFORM mode.
+  repeated IssuerAccount accounts = 1;
+}
+
+// ConnectAccountRequest connects an issuer account.
+message ConnectAccountRequest {
+  // The issuer kind from the registry.
+  string kind = 1 [(buf.validate.field).string.min_len = 1];
+  // The account's name.
+  string name = 2;
+  // The issuer's key and whatever else its adapter asks for. Never returned.
+  map<string, string> credentials = 3;
+  // Check the key with the issuer and store nothing.
+  bool validate_only = 4;
+}
+
+// ConnectAccountResponse is the stored account and what the check saw.
+message ConnectAccountResponse {
+  // Unset with validate_only.
+  optional IssuerAccount account = 1;
+  // What the check saw: the balance, the BINs, what the issuer can and
+  // cannot do.
+  Money balance = 2;
+  // The BINs the check found.
+  repeated string bins = 3;
+  // What the issuer can do (IssuerAccount.capabilities).
+  repeated string capabilities = 4;
+}
+
+// DisconnectAccountRequest names the account to stop issuing from.
+message DisconnectAccountRequest {
+  // The account's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// DisconnectAccountResponse is empty.
+message DisconnectAccountResponse {}
+
+// Bin is one BIN — or one programme — that can be issued, with what it
+// costs. A top-up programme (funding = CARD_FUNDING_TOPUP) is listed only
+// while the organisation issues top-up cards (TopupSettings.topup_issue);
+// its digits are known only once a card is issued.
+message Bin {
+  // The card number's first digits; for a top-up programme, its id. Either
+  // way the value to send as IssueRequest.bin.
+  string bin = 1;
+  // "visa", "mastercard".
+  string network = 2;
+  // ISO 4217.
+  string currency = 3;
+  // OWN mode only.
+  string issuer_account_id = 4;
+  // What cards of this BIN can do (Card.capabilities).
+  repeated string capabilities = 5;
+  // Neutral words from the adapter ("ads", "no_3ds", "shared_balance").
+  repeated string labels = 6;
+  // A short description of the terms for people.
+  string description = 7;
+  reserved 8, 15;
+  reserved "readiness", "name";
+  // The issuer's fee terms for this BIN.
+  repeated FeeTerm fee_terms = 9;
+  // The platform's price per issued card (PLATFORM mode, by tariff).
+  optional Money platform_issue_fee = 10;
+  // The platform's percentage of spend (PLATFORM mode, by tariff).
+  optional Decimal platform_spend_percent = 11;
+  // Where the BIN's issuer is, ISO 3166-1 alpha-2; empty when undisclosed.
+  string country = 12;
+  // How the organisation's own cards of this BIN have done — what a person
+  // choosing a BIN decides by ("does it pay where I pay").
+  BinTrack track = 13;
+  // How its cards get their money: CARD_FUNDING_LIMIT (the shared balance
+  // pays, the limit caps) or CARD_FUNDING_TOPUP (each card holds its own
+  // balance, funded by the platform).
+  CardFunding funding = 14;
+  // A top-up programme: what a new card gets on it at once, taken from the
+  // account for top-up cards — the organisation's settings applied. A card
+  // whose limit is lower gets its limit instead.
+  optional Money first_deposit = 16;
+  // How long an issue takes at worst, in minutes; 0 — the card is ready at
+  // once. A number, so each client words it in its person's language.
+  int32 ready_within_minutes = 17;
+}
+
+// BinTrack is the organisation's own record with one BIN at one issuer
+// account: every card it ever issued there, and the last window_days of
+// operations by place.
+message BinTrack {
+  // Cards ever issued with this BIN at this account.
+  int32 issued = 1;
+  // Of them, the cards active now.
+  int32 active = 2;
+  // Blocked by the issuer (not paused, not closed by us).
+  int32 blocked = 3;
+  // How many days back the places look.
+  int32 window_days = 4;
+  // Where the cards paid or tried to pay in the window.
+  repeated BinPlace places = 5;
+}
+
+// BinPlace is one place the cards paid or tried to pay at in the window.
+message BinPlace {
+  // "facebook", "tiktok", "google", "other" (any other merchant), "unknown"
+  // (the issuer gave no merchant). Top-ups and fees of the issuer itself are
+  // not a place and are left out.
+  string place = 1;
+  // Cards that tried to pay there, and those of them that paid.
+  int32 cards = 2;
+  // Of them, the cards that paid.
+  int32 paying_cards = 3;
+  // Operations that went through (completed or pending), and the declined.
+  int32 payments = 4;
+  // Declined operations.
+  int32 declines = 5;
+  // What the cards spent there.
+  Money spent = 6;
+}
+
+// ListBinsRequest takes no fields.
+message ListBinsRequest {}
+
+// ListBinsResponse carries the BINs.
+message ListBinsResponse {
+  // What can be issued.
+  repeated Bin bins = 1;
+}
+
+// FeeKind is what a fee term is charged for.
+enum FeeKind {
+  // Not set.
+  FEE_KIND_UNSPECIFIED = 0;
+  // Per issued card.
+  FEE_KIND_ISSUE = 1;
+  // Per card per month.
+  FEE_KIND_MONTHLY = 2;
+  // Per transaction.
+  FEE_KIND_TXN = 3;
+  // Per declined attempt.
+  FEE_KIND_DECLINE = 4;
+  // Currency conversion or cross-border.
+  FEE_KIND_FX = 5;
+  // Per refund.
+  FEE_KIND_REFUND = 6;
+  // On money put into the issuer (a top-up of its account).
+  FEE_KIND_TOPUP = 7;
+}
+
+// FeeTerm is one of the issuer's conditions as a number. No row for a kind:
+// unknown. A row with zero percent and zero fixed: free.
+message FeeTerm {
+  // Source is where a fee term comes from.
+  enum Source {
+    // Not set.
+    SOURCE_UNSPECIFIED = 0;
+    // Reported by the issuer's adapter.
+    SOURCE_PROVIDER = 1;
+    // Entered by a person.
+    SOURCE_MANUAL = 2;
+  }
+  // The issuer account the term belongs to.
+  string issuer_account_id = 1;
+  // "" = every BIN of the account.
+  string bin = 2;
+  // What the fee is charged for.
+  FeeKind kind = 3;
+  // A percent of the operation's amount ("1.5" = 1.5 %).
+  Decimal percent = 4;
+  // A fixed part, added to the percent.
+  Money fixed = 5;
+  // The least the fee comes to; unset: no floor.
+  optional Money min = 6;
+  // The most the fee comes to; unset: no cap.
+  optional Money max = 7;
+  // Where the term comes from.
+  Source source = 8;
+}
+
+// ListFeeTermsRequest selects the fee terms to list.
+message ListFeeTermsRequest {
+  // Only this account's terms; empty: every account.
+  string issuer_account_id = 1;
+  // Only this BIN's terms; empty: every BIN.
+  string bin = 2;
+}
+
+// ListFeeTermsResponse carries the terms; empty in PLATFORM mode.
+message ListFeeTermsResponse {
+  // The terms.
+  repeated FeeTerm terms = 1;
+}
+
+// SetFeeTermsRequest replaces the manual terms of one account and BIN.
+message SetFeeTermsRequest {
+  // The issuer account's id.
+  string issuer_account_id = 1 [(buf.validate.field).string.min_len = 1];
+  // "" = every BIN of the account.
+  string bin = 2;
+  // Replaces the manual terms of (account, bin); empty clears them.
+  repeated FeeTerm terms = 3;
+}
+
+// SetFeeTermsResponse carries the saved terms.
+message SetFeeTermsResponse {
+  // The saved terms.
+  repeated FeeTerm terms = 1;
+}
+
+// LinkMemberAccountRequest names the account and its person.
+message LinkMemberAccountRequest {
+  // The issuer account (IssuerAccount.id) that keeps the member accounts.
+  string issuer_account_id = 1;
+  // What the issuer calls the member account (Brocard's user id).
+  string account_ref = 2;
+  // The console person id (realm customers) — a person who exists; this
+  // call never creates one.
+  string person_id = 3;
+}
+
+// LinkMemberAccountResponse is the link as stored.
+message LinkMemberAccountResponse {
+  // The member account's e-mail at the issuer.
+  string account_email = 1;
+}
+
+// GetBalanceRequest takes no fields.
+message GetBalanceRequest {}
+
+// GetBalanceResponse is the organization's balance with the platform.
+message GetBalanceResponse {
+  // The organisation's balance: free to allocate, reserved on cards and
+  // given to people's budgets.
+  Money balance = 1;
+  // At the recent pace of spend, roughly how long it lasts. Unset when there
+  // is no spend to judge by.
+  optional google.protobuf.Timestamp runs_out_at = 2;
+  // Free: can still be put on cards or spent.
+  Money available = 3;
+  // Reserved on cards and not yet spent.
+  Money on_cards = 4;
+  // Given to people's budgets and not yet spent.
+  Money on_people = 5;
+  // The organisation still issues from its own accounts and this balance
+  // follows them (it is being moved to the platform's balance): the numbers
+  // are measured, not yet the ones its cards are funded by.
+  bool shadow = 6;
+}
+
+// BalanceEntry is one movement of the organisation's balance (PLATFORM mode
+// only). Putting money on a card or taking it back is not a movement: the
+// balance counts both what is free and what is on cards.
+message BalanceEntry {
+  // Kind is what the movement is.
+  enum Kind {
+    // Not set.
+    KIND_UNSPECIFIED = 0;
+    // Money paid into the balance.
+    KIND_TOPUP = 1;
+    // Card spend.
+    KIND_SPEND = 2;
+    // A fee the issuer charged.
+    KIND_ISSUER_FEE = 3;
+    // A fee the platform charged.
+    KIND_PLATFORM_FEE = 4;
+    // A refund of card spend.
+    KIND_REFUND = 5;
+    // A manual adjustment.
+    KIND_ADJUST = 6;
+    // Money taken out of the balance back to the organisation.
+    KIND_WITHDRAW = 7;
+    // What the balance opened with (shadow only: the first reading).
+    KIND_OPENING = 8;
+    // A difference found by the reconciliation with the money held.
+    KIND_RECONCILE = 9;
+    // Moves inside the balance — in the feed only, never in the statement
+    // (they change where the money is, not how much there is): RESERVE,
+    // RELEASE and BUDGET. RESERVE is money put on a card.
+    KIND_RESERVE = 10;
+    // Money taken back from a card (feed only).
+    KIND_RELEASE = 11;
+    // Money given to or taken back from a person's budget (feed only).
+    KIND_BUDGET = 12;
+  }
+  // What the movement is.
+  Kind kind = 1;
+  // Signed: a top-up is positive, spend negative.
+  Money amount = 2;
+  // The balance right after this entry.
+  Money balance_after = 3;
+  // What it is about: "card:<id>", "tx:<id>", "topup:<id>".
+  string ref = 4;
+  // When it happened.
+  google.protobuf.Timestamp at = 5;
+  // The entry's id; the same as BalanceEvent.id of the same movement.
+  string id = 6;
+  // Who caused it, when a person or service did (an issue, a manual
+  // adjustment).
+  optional Principal actor = 7;
+  // A line for people ("Выпуск 3 карт", "авто, карта ••4242").
+  string note = 8;
+}
+
+// ListBalanceEntriesRequest selects the statement entries to list.
+message ListBalanceEntriesRequest {
+  // Only entries in this range; an unset bound is open.
+  TimeRange range = 1;
+  // Only these kinds; empty: every kind.
+  repeated BalanceEntry.Kind kinds = 2;
+  // The page to read.
+  PageRequest page = 3;
+}
+
+// ListBalanceEntriesResponse is one page of the statement.
+message ListBalanceEntriesResponse {
+  // The entries on this page.
+  repeated BalanceEntry entries = 1;
+  // The next page, if any.
+  PageResponse page = 2;
+}
+
+// ListBalanceEventsRequest asks for the feed after a seq.
+message ListBalanceEventsRequest {
+  // The last seq already read; 0 for the beginning.
+  int64 after_seq = 1 [(buf.validate.field).int64.gte = 0];
+  // At most this many events (default and maximum 500).
+  int32 limit = 2 [(buf.validate.field).int32 = {gte: 0, lte: 500}];
+}
+
+// ListBalanceEventsResponse is the next part of the feed.
+message ListBalanceEventsResponse {
+  // Oldest first.
+  repeated BalanceEvent events = 1;
+  // The last seq given so far. Ask again with after_seq = the last event's
+  // seq until it reaches head_seq; later events have higher numbers.
+  int64 head_seq = 2;
+  // As GetBalanceResponse.shadow.
+  bool shadow = 3;
+}
+
+// BalanceEvent is one movement of the organisation's money with every one of
+// its accounts it touched. The same id is the same fact forever: a consumer
+// that books it by id books it once.
+message BalanceEvent {
+  // The event's number in the organization's feed: gapless, in commit order.
+  int64 seq = 1;
+  // The movement's id; the same fact keeps it forever.
+  string id = 2;
+  // What the movement is.
+  BalanceEntry.Kind kind = 3;
+  // When it happened.
+  google.protobuf.Timestamp at = 4;
+  // What it is about, opaque ("card:<id>", "tx:<id>", "topup:<id>").
+  string ref = 5;
+  // A line for people, as BalanceEntry.note.
+  string note = 6;
+  // Who caused it, when a person or service did.
+  optional Principal actor = 7;
+  // How the balance changed: lines summed (zero for a move inside it).
+  Money net = 8;
+  // Every account of the organization the movement touched.
+  repeated BalanceEventLine lines = 9;
+}
+
+// BalanceEventLine is one account a movement touched.
+message BalanceEventLine {
+  // Account is which of the organization's accounts.
+  enum Account {
+    // Not set.
+    ACCOUNT_UNSPECIFIED = 0;
+    // The organisation's free money.
+    ACCOUNT_AVAILABLE = 1;
+    // Reserved on one card (card_id).
+    ACCOUNT_CARD = 2;
+    // One person's budget (person).
+    ACCOUNT_PERSON = 3;
+  }
+  // Which account.
+  Account account = 1;
+  // ACCOUNT_CARD: the card's id.
+  string card_id = 2;
+  // ACCOUNT_PERSON: the person.
+  optional Principal person = 3;
+  // Signed: money coming to the account is positive.
+  Money amount = 4;
+  // The account right after this event.
+  Money balance_after = 5;
+}
+
+// ListPersonBalancesRequest selects whose balances to list.
+message ListPersonBalancesRequest {
+  // Only this person (a member is always narrowed to themselves).
+  optional Principal person = 1;
+}
+
+// ListPersonBalancesResponse carries each person's share of the balance.
+message ListPersonBalancesResponse {
+  // Largest first; persons with nothing are left out.
+  repeated PersonBalance people = 1;
+  // As GetBalanceResponse.shadow.
+  bool shadow = 2;
+}
+
+// PersonBalance is what one person holds of the balance.
+message PersonBalance {
+  // The person.
+  Principal person = 1;
+  // Given to them and not yet spent.
+  Money budget = 2;
+  // Reserved on the cards they own and not yet spent.
+  Money on_cards = 3;
+  // budget + on_cards.
+  Money total = 4;
+}
+
+// GetDepositCodeRequest takes no fields.
+message GetDepositCodeRequest {}
+
+// GetDepositCodeResponse carries the deposit code.
+message GetDepositCodeResponse {
+  // Eight letters and digits, no 0/O or 1/I.
+  string code = 1;
+}
+
+// CreateDepositRequest opens a top-up of the balance.
+message CreateDepositRequest {
+  // USD, whole cents, from 10 to 100 000.
+  Money amount = 1;
+  // Chosen by the caller; a retry with the same id opens nothing new.
+  string request_id = 2 [(buf.validate.field).string = {min_len: 1, max_len: 128}];
+  // How it is paid (DepositMethod.code: "USDT_TRC20", "TRX"); empty = the
+  // first of ListDepositMethods.
+  string method = 3 [(buf.validate.field).string.max_len = 32];
+}
+
+// ListDepositMethodsRequest takes no fields.
+message ListDepositMethodsRequest {}
+
+// ListDepositMethodsResponse is how a top-up may be paid.
+message ListDepositMethodsResponse {
+  // The default first.
+  repeated DepositMethod methods = 1;
+}
+
+// DepositMethod is one way to pay a top-up: an asset on a network.
+message DepositMethod {
+  // What CreateDeposit.method and QuoteDeposit.method take: "USDT_TRC20", "TRX".
+  string code = 1;
+  // "USDT", "TRX".
+  string asset = 2;
+  // "TRON (TRC-20)", "TRON".
+  string network = 3;
+  // Quoted at a market rate for quote_ttl_seconds (TRX); a fixed one
+  // (USDT at par) never expires.
+  bool floating = 4;
+  // How long a quote of a floating method holds.
+  int32 quote_ttl_seconds = 5;
+  // Places of the asset amount.
+  int32 decimals = 6;
+}
+
+// QuoteDepositRequest picks how an awaiting top-up is paid.
+message QuoteDepositRequest {
+  // The top-up's id.
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // DepositMethod.code.
+  string method = 2 [(buf.validate.field).string = {min_len: 1, max_len: 32}];
+}
+
+// QuoteDepositResponse carries the top-up with its new quote.
+message QuoteDepositResponse {
+  // The top-up: what to send now, at what rate, until when.
+  Deposit deposit = 1;
+}
+
+// CreateDepositResponse carries the top-up.
+message CreateDepositResponse {
+  // The top-up: where to send and how much.
+  Deposit deposit = 1;
+}
+
+// GetDepositTermsRequest takes no fields.
+message GetDepositTermsRequest {}
+
+// GetDepositTermsResponse is what a top-up costs and its bounds.
+message GetDepositTermsResponse {
+  // The platform's fee on a top-up.
+  DepositFee fee = 1;
+  // A top-up asks from `min` to `max` USD.
+  Money min = 2;
+  // The largest top-up, in USD.
+  Money max = 3;
+  // The organisation's other prices: a card, an operation, FX, a
+  // withdrawal, the monthly minimum.
+  CustomerPrices prices = 4;
+}
+
+// ListDepositsRequest is one page of top-ups.
+message ListDepositsRequest {
+  // Default 50, at most 200.
+  int32 page_size = 1;
+  // The `next_page_token` of the previous page.
+  string page_token = 2;
+}
+
+// ListDepositsResponse is one page of top-ups.
+message ListDepositsResponse {
+  // The top-ups, newest first.
+  repeated Deposit deposits = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+// Deposit is one top-up of the balance by invoice.
+message Deposit {
+  // Status is where the top-up stands.
+  enum Status {
+    // Not set.
+    STATUS_UNSPECIFIED = 0;
+    // Waiting for the transfer.
+    STATUS_AWAITING = 1;
+    // The transfer arrived; the network is confirming it.
+    STATUS_CONFIRMING = 2;
+    // Credited to the balance.
+    STATUS_PAID = 3;
+    // Nothing arrived in time, or the request was withdrawn. A transfer
+    // that still comes is found.
+    STATUS_EXPIRED = 4;
+    // The transfer is confirmed and is being checked before it is credited
+    // (held_reasons say why).
+    STATUS_REVIEWING = 5;
+    // The transfer was checked and not accepted (reject_reason); the
+    // manager settles it.
+    STATUS_REJECTED = 6;
+  }
+  // The top-up's id.
+  string id = 1;
+  // Where the top-up stands.
+  Status status = 2;
+  // "USDT", "TRX": the asset of the current quote.
+  string asset = 3;
+  // "TRON (TRC-20)", "TRON".
+  string network = 4;
+  // Where to send: the top-up's own address.
+  string address = 5;
+  // Exactly what to send in the asset, as typed: "1000.00", "3482.75".
+  string amount_to_send = 6;
+  // What was asked for.
+  Money requested = 7;
+  // What was credited to the balance (PAID): what arrived less the fee.
+  Money credited = 8;
+  // The transfer's hash on the network.
+  string tx_hash = 9;
+  // Network confirmations so far.
+  int32 confirmations = 10;
+  // Confirmations the transfer needs.
+  int32 min_confirmations = 11;
+  // When the top-up was opened.
+  google.protobuf.Timestamp created_at = 12;
+  // When the top-up stops waiting for the transfer.
+  google.protobuf.Timestamp expires_at = 13;
+  // When the top-up was credited; unset until then.
+  google.protobuf.Timestamp paid_at = 14;
+  // The request_id the top-up was opened with.
+  string request_id = 15;
+  // Why the transfer was not accepted (REJECTED).
+  string reject_reason = 16;
+  // The fee terms the top-up was opened under.
+  DepositFee fee_terms = 17;
+  // The platform's fee: on what was asked until PAID, then on what arrived.
+  Money fee = 18;
+  // What lands on the balance: what was asked less the fee until PAID, then
+  // what was credited.
+  Money to_credit = 19;
+  // DepositMethod.code of the current quote.
+  string method = 20;
+  // USD for one unit of the asset the amount was computed at ("1" for USDT).
+  Decimal rate = 21;
+  // Until when amount_to_send holds (a floating method); unset for USDT.
+  // After it, QuoteDeposit again before paying.
+  google.protobuf.Timestamp quote_expires_at = 22;
+  // Why the payment waits (or waited) for a person: "review" (every payment
+  // is checked), "underpaid", "overpaid", "late" (sent after the quote or
+  // the top-up expired), "aml" (a screening check).
+  repeated string held_reasons = 23;
+  // What came, oldest first.
+  repeated DepositTransfer transfers = 24;
+  // What arrived, in USD (TRX valued at its quote); unset until a transfer
+  // is seen.
+  Money received = 25;
+}
+
+// DepositTransfer is one transfer that came to a top-up.
+message DepositTransfer {
+  // The transfer's hash on the network.
+  string tx_hash = 1;
+  // "USDT", "TRX".
+  string asset = 2;
+  // What came, in the asset.
+  string amount = 3;
+  // What it counts for.
+  Money usd = 4;
+  // The sender's address.
+  string from = 5;
+}
+
+// TopUpRequest moves money to a person's account at the issuer.
+message TopUpRequest {
+  // Whose account at the issuer.
+  Principal person = 1 [(buf.validate.field).required = true];
+  // Not read by the server at present.
+  string issuer_account_id = 2;
+  // How much to move; positive.
+  Money amount = 3 [(buf.validate.field).required = true];
+  // Chosen by the caller; a retry with the same id moves nothing new.
+  string request_id = 4 [(buf.validate.field).string.min_len = 1];
+}
+
+// TopUpResponse is the person's balance after the top-up.
+message TopUpResponse {
+  // The person's account balance at the issuer after the top-up.
+  Money balance = 1;
+}
+
+// HolderProfile is a named set of holder data and where it applies.
+message HolderProfile {
+  // The profile's id; empty on save creates a profile.
+  string id = 1;
+  // What people call it ("UK — Лондон").
+  string title = 2;
+  // The name and address cards are presented with.
+  HolderData holder = 3;
+  // The organisation's fallback.
+  bool is_default = 4;
+  // Where it applies, most specific wins: a card's own choice, then a BIN,
+  // then an issuer account.
+  repeated HolderProfileScope applies_to = 5;
+  // When the profile was archived; unset while it is in use.
+  optional google.protobuf.Timestamp archived_at = 6;
+}
+
+// HolderProfileScope is one place a holder profile applies.
+message HolderProfileScope {
+  // The issuer account's id.
+  string issuer_account_id = 1;
+  // "" = the whole account.
+  string bin = 2;
+}
+
+// ListHolderProfilesRequest selects the profiles to list.
+message ListHolderProfilesRequest {
+  // Include archived profiles.
+  bool include_archived = 1;
+}
+
+// ListHolderProfilesResponse carries the profiles.
+message ListHolderProfilesResponse {
+  // The profiles.
+  repeated HolderProfile profiles = 1;
+}
+
+// SaveHolderProfileRequest creates or replaces a profile.
+message SaveHolderProfileRequest {
+  // The profile; an empty id creates one.
+  HolderProfile profile = 1 [(buf.validate.field).required = true];
+}
+
+// SaveHolderProfileResponse carries the saved profile.
+message SaveHolderProfileResponse {
+  // The saved profile.
+  HolderProfile profile = 1;
+}
+
+// ArchiveHolderProfileRequest names the profile to archive.
+message ArchiveHolderProfileRequest {
+  // The profile's id.
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// ArchiveHolderProfileResponse is empty.
+message ArchiveHolderProfileResponse {}
+
+// PersonLimits is one person's frame. An unset cap is no cap.
+message PersonLimits {
+  // The person (Principal KIND_PERSON); `name` is filled on output.
+  Principal person = 1 [(buf.validate.field).required = true];
+  // The issuer account their cards always come from; empty = the
+  // organisation's default.
+  string issuer_account_id = 2;
+  // At most this many open cards at once.
+  optional int32 max_open_cards = 3 [(buf.validate.field).int32.gt = 0];
+  // At most this many cards issued in any 24 hours. 0: the person issues no
+  // card of their own (an administrator issues it; as somebody's assistant
+  // they still issue in that person's name, held to that person's frame).
+  optional int32 max_cards_per_day = 4 [(buf.validate.field).int32.gte = 0];
+  // A card's limit is at most this; a card issued without one gets it.
+  optional Money max_card_limit = 5;
+  // The most the person's cards may spend together, ever (usage.spent).
+  // The limits of their open cards do not use it up: an issue, a limit
+  // change or a take is refused only once it is spent, and the person's
+  // budget rule (RuleService, RULE_KIND_BUDGET, target KIND_PERSON) sends a
+  // notice at 90 % and pauses their cards at 100 % — until an administrator
+  // raises it. Unset is no budget.
+  optional Money budget = 6;
+  // A note for people.
+  string note = 7;
+  // Filled by the server.
+  PersonLimitsUsage usage = 8;
+  // When the frame was last changed.
+  google.protobuf.Timestamp updated_at = 9;
+  // The most the person's cards (owned or held) may spend together in one
+  // report day. No issuer holds a daily limit, so it is the person's
+  // daily_limit rule (RuleService, target KIND_PERSON): a notice at 90 %,
+  // and at 100 % their cards pause until the day turns. Set here, in the
+  // one place a person's money is framed; unset is no daily cap.
+  optional Money daily_limit = 10;
+}
+
+// Where a person stands against their frame.
+message PersonLimitsUsage {
+  // Their cards that are not closed (and not failed).
+  int32 open_cards = 1;
+  // Issues in the last 24 hours that did not fail.
+  int32 issued_today = 2;
+  reserved 3, 4;
+  reserved "exposure", "unlimited_card";
+  // What their cards spent, ever: completed and pending charges less
+  // refunds, of every operation the person pays (the card's owner at the
+  // time; before 2026-12-06 also an organisation's card they held). What
+  // PersonLimits.budget is measured by.
+  Money spent = 6;
+  // What their cards spent today (the report day), as the daily_limit
+  // rule measures it. Unset without a daily_limit.
+  optional Money spent_today = 5;
+}
+
+// ListPersonLimitsRequest takes no fields.
+message ListPersonLimitsRequest {}
+
+// ListPersonLimitsResponse carries the frames.
+message ListPersonLimitsResponse {
+  // The frames.
+  repeated PersonLimits limits = 1;
+}
+
+// SavePersonLimitsRequest sets one person's frame.
+message SavePersonLimitsRequest {
+  // The frame.
+  PersonLimits limits = 1 [(buf.validate.field).required = true];
+}
+
+// SavePersonLimitsResponse carries the saved frame.
+message SavePersonLimitsResponse {
+  // The saved frame.
+  PersonLimits limits = 1;
+}
+
+// AccessRole is a person's role in the organisation's cards (доска Access).
+enum AccessRole {
+  // No cards role: sees what is theirs, in their hands or shared with them,
+  // and changes nothing.
+  ACCESS_ROLE_UNSPECIFIED = 0;
+  // Everything: every card, the settings and the money.
+  ACCESS_ROLE_ADMIN = 1;
+  // Issues and uses cards for themselves.
+  ACCESS_ROLE_MEMBER = 2;
+  // Reads everything and changes nothing.
+  ACCESS_ROLE_VIEWER = 3;
+}
+
+// GetMeRequest takes no fields.
+message GetMeRequest {}
+
+// GetMeResponse is the caller as this service judges them.
+message GetMeResponse {
+  // The person the call runs as, named.
+  Principal person = 1;
+  // The caller's role.
+  AccessRole role = 2;
+  // Their frame and where they stand against it; unset when they have none.
+  // A member is never shown the organisation's or an issuer's balance: the
+  // money they can spend is this — their daily limit against today, their
+  // budget against what their cards spent — and each card's limit less what
+  // it spent.
+  optional PersonLimits limits = 3;
+  // limits.daily_limit less what was spent today, never below zero. Unset
+  // without a daily limit.
+  optional Money left_today = 4;
+  // limits.budget less limits.usage.spent, never below zero. Unset without
+  // a budget.
+  optional Money budget_left = 5;
+  // The caller is the platform's operator (an administrator of the
+  // platform's own organisation): the screen offers «Клиенты платформы».
+  bool operator = 6;
+  // The organisation waits for the operator to open it — a PLATFORM
+  // customer «Клиенты платформы» has not opened yet: every read works,
+  // a top-up, an issue and any other change answer org_writes_disabled.
+  bool awaiting_opening = 7;
+  // When an administrator asked the operator to open it (RequestOpening);
+  // unset while nobody asked or once it is open.
+  google.protobuf.Timestamp opening_requested_at = 8;
+  // The people who made the caller their assistant with RIGHT_ISSUE: a card
+  // the caller issues may be theirs instead of the caller's own (IssueRequest
+  // .owner). Named; empty for everybody else.
+  repeated Principal issues_for = 9;
+}
+
+// RequestOpeningRequest carries the customer's answers for the operator;
+// the organisation is the caller's.
+message RequestOpeningRequest {
+  // Who the customer is and how it advertises.
+  OpeningQuestionnaire questionnaire = 1 [(buf.validate.field).required = true];
+}
+
+// RequestOpeningResponse says when the organisation first asked.
+message RequestOpeningResponse {
+  // When it was first asked.
+  google.protobuf.Timestamp requested_at = 1;
+}
+
+// GetSupportWidgetRequest carries nothing: the person is the caller and the
+// page is the request's origin (one of the cabinet's own).
+message GetSupportWidgetRequest {}
+
+// GetSupportWidgetResponse is what the page's loader takes; every field is
+// empty when there is no chat.
+message GetSupportWidgetResponse {
+  // The widget's public key.
+  string widget_key = 1;
+  // The identity token the loader takes, opaque.
+  string token = 2;
+  // Absolute URL of the widget's loader script.
+  string loader_url = 3;
+  // When the token stops being accepted.
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+// DeletePersonLimitsRequest names the person whose frame to lift.
+message DeletePersonLimitsRequest {
+  // The person's id.
+  string person_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// DeletePersonLimitsResponse is empty.
+message DeletePersonLimitsResponse {}
+
+// MintWebhookTokenRequest mints a delivery token for one issuer account.
+message MintWebhookTokenRequest {
+  // A label, so two tokens can be told apart while a rotation is in flight.
+  string name = 1;
+  // The provider whose deliveries the token admits.
+  string issuer_account_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+// MintWebhookTokenResponse carries the new token's URL.
+message MintWebhookTokenResponse {
+  // The token's id, for RevokeWebhookToken.
+  string id = 1;
+  // The whole URL to paste into the provider's settings, secret included.
+  // Shown once.
+  string webhook_url = 2;
+  // The token's first 12 characters, to tell tokens apart.
+  string token_prefix = 3;
+}
+
+// RevokeWebhookTokenRequest names the token to revoke.
+message RevokeWebhookTokenRequest {
+  // The token's id (MintWebhookTokenResponse.id).
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// RevokeWebhookTokenResponse confirms the revoke.
+message RevokeWebhookTokenResponse {
+  // True when the token was revoked.
+  bool revoked = 1;
+}
+
+// AutoBalanceRule keeps one person's account at the issuer near `up_to`.
+message AutoBalanceRule {
+  // The rule's id.
+  string id = 1;
+  // Whose account the rule keeps.
+  Principal person = 2;
+  // Below this the account is topped up to `up_to`.
+  Money below = 3;
+  // The balance a top-up brings the account to.
+  Money up_to = 4;
+  // Above this the surplus goes back to the funding account, down to
+  // `up_to`. Unset: never withdraws.
+  Money above = 5;
+  // Whether the sweep applies the rule.
+  bool enabled = 6;
+  // When the rule was last changed.
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// ListAutoBalanceRulesRequest takes no fields.
+message ListAutoBalanceRulesRequest {}
+
+// ListAutoBalanceRulesResponse carries the rules.
+message ListAutoBalanceRulesResponse {
+  // The rules.
+  repeated AutoBalanceRule rules = 1;
+}
+
+// SaveAutoBalanceRuleRequest sets one person's rule.
+message SaveAutoBalanceRuleRequest {
+  // Whose rule; the id is ignored (a person has one rule).
+  AutoBalanceRule rule = 1 [(buf.validate.field).required = true];
+}
+
+// SaveAutoBalanceRuleResponse carries the saved rule.
+message SaveAutoBalanceRuleResponse {
+  // The saved rule.
+  AutoBalanceRule rule = 1;
+}
+
+// SetAutoBalanceRuleEnabledRequest switches a rule on or off.
+message SetAutoBalanceRuleEnabledRequest {
+  // The rule's id.
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // On or off.
+  bool enabled = 2;
+}
+
+// SetAutoBalanceRuleEnabledResponse is empty.
+message SetAutoBalanceRuleEnabledResponse {}
+
+// DeleteAutoBalanceRuleRequest names the rule to remove.
+message DeleteAutoBalanceRuleRequest {
+  // The rule's id.
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// DeleteAutoBalanceRuleResponse is empty.
+message DeleteAutoBalanceRuleResponse {}
+
+// AutoBalanceMove is one transfer between the funding account and a person's.
+message AutoBalanceMove {
+  // Direction is which way the money moved.
+  enum Direction {
+    // Not set.
+    DIRECTION_UNSPECIFIED = 0;
+    // From the funding account to the person's account.
+    DIRECTION_TOP_UP = 1;
+    // From the person's account back to the funding account.
+    DIRECTION_WITHDRAWAL = 2;
+  }
+  // Status is where the move stands.
+  enum Status {
+    // Not set.
+    STATUS_UNSPECIFIED = 0;
+    // Recorded, not yet completed.
+    STATUS_PENDING = 1;
+    // Completed.
+    STATUS_COMPLETED = 2;
+    // Failed; error says why.
+    STATUS_FAILED = 3;
+  }
+  // The move's id.
+  string id = 1;
+  // Whose account.
+  Principal person = 2;
+  // Which way the money moved.
+  Direction direction = 3;
+  // How much moved.
+  Money amount = 4;
+  // Where the move stands.
+  Status status = 5;
+  // Why the money moved, in words ("top-up" for TopUp).
+  string reason = 6;
+  // The issuer's words when it failed.
+  string error = 7;
+  // Who moved it: the sweep ("Автобаланс") or an administrator.
+  string actor = 8;
+  // When the move was recorded.
+  google.protobuf.Timestamp created_at = 9;
+  // When the move was confirmed; unset until then.
+  google.protobuf.Timestamp confirmed_at = 10;
+}
+
+// ListAutoBalanceMovesRequest selects the moves to list.
+message ListAutoBalanceMovesRequest {
+  // One person's moves; empty = everyone's.
+  string person_id = 1;
+  // Only moves in this status; unset: every status.
+  AutoBalanceMove.Status status = 2;
+  // The page number, from 1; below 1 is the first page.
+  int32 page = 3;
+  // Moves per page; 0 is 50.
+  int32 page_size = 4 [(buf.validate.field).int32 = {gte: 0, lte: 200}];
+}
+
+// ListAutoBalanceMovesResponse is one page of moves.
+message ListAutoBalanceMovesResponse {
+  // The moves on this page, newest first.
+  repeated AutoBalanceMove moves = 1;
+  // How many moves match, over every page.
+  int32 total = 2;
+}
+
+// ListPersonHistoryRequest names the person.
+message ListPersonHistoryRequest {
+  // The person (customers sub).
+  string user_sub = 1 [(buf.validate.field).string.min_len = 1];
+  // The page; newest events first.
+  PageRequest page = 2;
+}
+
+// ListPersonHistoryResponse is one page of the story.
+message ListPersonHistoryResponse {
+  // Newest first.
+  repeated PersonHistoryEvent events = 1;
+  // Where the next page starts.
+  PageResponse page = 2;
+}
+
+// PersonHistoryEvent is one line of «Что было».
+message PersonHistoryEvent {
+  // Kind is what happened.
+  enum Kind {
+    // Not set.
+    KIND_UNSPECIFIED = 0;
+    // An administrator (or a frame seeder) changed the person's frame:
+    // frame_changes.
+    KIND_FRAME_CHANGED = 1;
+    // The frame was removed.
+    KIND_FRAME_REMOVED = 2;
+    // A rule on the person's cards was broken: rule_kind, spent, limit,
+    // cards_paused (0 = it only told).
+    KIND_RULE_BREACHED = 3;
+    // The rule's pause was lifted: cards_restored of its cards resumed.
+    KIND_RULE_LIFTED = 4;
+    // A card was issued to the person: card_*.
+    KIND_CARD_ISSUED = 5;
+    // One of the person's cards was closed: card_*.
+    KIND_CARD_CLOSED = 6;
+  }
+  // Stable per event (the journal row or the alert).
+  string id = 1;
+  // What happened.
+  Kind kind = 2;
+  // When.
+  google.protobuf.Timestamp at = 3;
+  // Who did it; unset when the platform did (a rule, the sync).
+  optional Principal actor = 4;
+  // FRAME_CHANGED: only the fields that changed.
+  repeated FrameChange frame_changes = 5;
+  // RULE_*: the alert (RuleService.ListAlerts).
+  string alert_id = 6;
+  // RULE_*: the rule's kind (a budget, a day's limit…).
+  RuleKind rule_kind = 7;
+  // RULE_*: what the rule measured when it fired.
+  optional Money spent = 8;
+  // RULE_*: the rule's limit then.
+  optional Money limit = 9;
+  // RULE_BREACHED: how many cards its pause stopped (0 = it only told).
+  int32 cards_paused = 10;
+  // RULE_LIFTED: how many of them were resumed.
+  int32 cards_restored = 11;
+  // RULE_BREACHED: the cards the rule paused.
+  repeated string card_ids = 12;
+  // CARD_*: the card.
+  string card_id = 13;
+  // CARD_*: the card number's last four digits.
+  string last_four = 14;
+  // CARD_*: the card's name; empty when it has none.
+  string card_name = 15;
+  // A note the actor left (a frame's note), when there is one.
+  string note = 16;
+}
+
+// FrameField is one number of a person's frame.
+enum FrameField {
+  // Not set.
+  FRAME_FIELD_UNSPECIFIED = 0;
+  // All the person's cards may spend, ever.
+  FRAME_FIELD_BUDGET = 1;
+  // Spend in a day (the daily-limit rule).
+  FRAME_FIELD_DAILY_LIMIT = 2;
+  // The largest limit of one card.
+  FRAME_FIELD_MAX_CARD_LIMIT = 3;
+  // Open cards at once.
+  FRAME_FIELD_MAX_OPEN_CARDS = 4;
+  // New cards a day.
+  FRAME_FIELD_MAX_CARDS_PER_DAY = 5;
+  // The issuer account the person's cards go on.
+  FRAME_FIELD_ISSUER = 6;
+}
+
+// FrameChange is one field of a frame, before and after. Amounts are decimal
+// strings in the organisation's currency ("1700.00"), counts are integers,
+// the issuer is its id; empty = not set (no limit).
+message FrameChange {
+  // Which number.
+  FrameField field = 1;
+  // Before the change.
+  string old_value = 2;
+  // After it.
+  string new_value = 3;
+}

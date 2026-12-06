@@ -1,23 +1,23 @@
 # vibe-cards-client
 
 Go client for [vibe-cards](https://github.com/fox1ck-org/vibe-cards), using the
-cards.v2 API. The supported module lives in [`v2/`](v2/README.md) and depends
+cards.v2 API. The supported module lives in [`v3/`](v3/README.md) and depends
 only on the Go standard library.
 
 ```go
-import vibecards "github.com/fox1ck-org/vibe-cards-client/v2"
+import vibecards "github.com/fox1ck-org/vibe-cards-client/v3"
 
 cards := vibecards.New(os.Getenv("VIBE_CARDS_URL"), os.Getenv("VIBE_CARDS_API_KEY"))
 ```
 
-See the [client guide](v2/README.md) for claiming cards (usages), places, notes,
+See the [client guide](v3/README.md) for claiming cards (usages), places, notes,
 sharing, PAN tickets, 3DS, and typed errors. The repository root contains no Go
-module; run Go commands from `v2/` or `v2/conformance/`.
+module; run Go commands from `v3/` or `v3/conformance/`.
 
 ## Checks
 
 ```sh
-cd v2
+cd v3
 go vet ./...
 go test ./...
 cd conformance
@@ -29,9 +29,10 @@ module, so protobuf and Connect dependencies never enter consumers' module graph
 
 ## Releases
 
-Keep the `v2/` major-version directory and publish root tags `v2.X.Y` (not
-`v2/v2.X.Y`). Existing published tags are immutable. The retired root client
-is available only through historical tags; current consumers import `/v2`.
+Keep the `v3/` major-version directory and publish root tags `v3.X.Y` (not
+`v3/v3.X.Y`). Existing published tags are immutable. Earlier majors (the root
+client, `/v2` with card holding) are available only through their historical
+tags; current consumers import `/v3`.
 
 ## Why this repository is public
 

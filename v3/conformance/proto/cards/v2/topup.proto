@@ -1,0 +1,556 @@
+syntax = "proto3";
+
+package cards.v2;
+
+import "buf/validate/validate.proto";
+import "cards/v2/common.proto";
+import "google/protobuf/timestamp.proto";
+import "vibe/api/v1/api.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
+
+// Top-up cards. Where the ISSUER makes a card that holds its own balance
+// (its program says so — nobody here chooses), the platform keeps on the card
+// what its places will charge next and nothing more: the card's places are
+// where it pays (an opaque `place_ref` and the words of whoever answers
+// card.places.v1), each with what it will charge and how fresh that is. Every
+// move of money is written down before the issuer is asked (FundingMove), and
+// every charge is matched to the place it came from (ChargeVerdict).
+//
+// TopupService is the organisation's side: its settings and the summary of
+// its issuer account. A card's own side is CardService.GetCardFunding,
+// FundNow and ConfirmPlace.
+service TopupService {
+  option (vibe.api.v1.service) = {visibility: VISIBILITY_INTERNAL};
+  // GetTopupSettings reads the organisation's top-up settings (defaults when
+  // never saved). admin and viewer.
+  rpc GetTopupSettings(GetTopupSettingsRequest) returns (GetTopupSettingsResponse);
+  // SaveTopupSettings replaces them; every change is written to the audit.
+  // admin only.
+  rpc SaveTopupSettings(SaveTopupSettingsRequest) returns (SaveTopupSettingsResponse);
+  // GetTopupAccount is the money of top-up cards at a glance: what waits on
+  // the issuer account, what is on the cards, what came back in 7 days, how
+  // many charges were declined for an empty card, how many days the account
+  // lasts. A PLATFORM organisation never sees the issuer's account: those
+  // fields stay empty. admin and viewer.
+  rpc GetTopupAccount(GetTopupAccountRequest) returns (GetTopupAccountResponse);
+}
+
+// CardFunding is how a card gets its money — the issuer's word, never a
+// person's choice.
+enum CardFunding {
+  // Not known yet (a card being issued).
+  CARD_FUNDING_UNSPECIFIED = 0;
+  // The issuer's shared balance pays; the limit caps the spend. As before.
+  CARD_FUNDING_LIMIT = 1;
+  // The card holds its own balance; the platform funds it to the next
+  // expected charge of its places and takes back what is not needed.
+  CARD_FUNDING_TOPUP = 2;
+}
+
+// FundingState is where a top-up card stands (cards.funding_state).
+enum FundingState {
+  // A limit card: none of this applies.
+  FUNDING_STATE_UNSPECIFIED = 0;
+  // Being issued: the first deposit is on its way.
+  FUNDING_STATE_ISSUING = 1;
+  // On the card = its target.
+  FUNDING_STATE_FUNDED = 2;
+  // A move is under way (or waits for the issuer's review).
+  FUNDING_STATE_FUNDING = 3;
+  // No charges for days: the money went back, the card holds $0.01. A
+  // decline, a growing unbilled amount at its place or «Докинуть сейчас»
+  // wakes it.
+  FUNDING_STATE_RESTING = 4;
+  // Every place of the card is dead: the money went back; a revived place
+  // funds it again, 7 days dead closes it.
+  FUNDING_STATE_PLACES_DEAD = 5;
+  // A charge came from a place that is not the organisation's: the money
+  // went back and the card is paused until a person confirms the place
+  // (ConfirmPlace) or closes it. Never closed by itself.
+  FUNDING_STATE_FROZEN = 6;
+  // Paused by a person: the money went back; Resume funds it again.
+  FUNDING_STATE_PAUSED = 7;
+  // Closed; the issuer returned the rest to the account.
+  FUNDING_STATE_CLOSED = 8;
+}
+
+// ExpectedCharge is the next charge the card is funded for.
+message ExpectedCharge {
+  // How much.
+  Money amount = 1;
+  // When, as far as it can be told; unset when unknown.
+  optional google.protobuf.Timestamp at = 2;
+  // Where; empty when the target is the buffer (no fresh place data).
+  string place_ref = 3;
+  // The place's name, as whoever knows the place calls it.
+  string place_name = 4;
+}
+
+// FundingMoveKind is what a move does to the card's balance.
+enum FundingMoveKind {
+  FUNDING_MOVE_KIND_UNSPECIFIED = 0;
+  // From the issuer account onto the card.
+  FUNDING_MOVE_KIND_FUND = 1;
+  // From the card back to the issuer account (down to $0.01 at least).
+  FUNDING_MOVE_KIND_WITHDRAW = 2;
+  // The card closed at the issuer; the rest returned.
+  FUNDING_MOVE_KIND_CLOSE = 3;
+}
+
+// FundingMoveStatus is where a move stands.
+enum FundingMoveStatus {
+  FUNDING_MOVE_STATUS_UNSPECIFIED = 0;
+  // Written down; the issuer is being asked.
+  FUNDING_MOVE_STATUS_PENDING = 1;
+  // The issuer took it for review: no new move of this card until it ends;
+  // asked again with the same request id.
+  FUNDING_MOVE_STATUS_PENDING_REVIEW = 2;
+  // Waits for money on the issuer account (nearest charge first).
+  FUNDING_MOVE_STATUS_QUEUED = 3;
+  // Done.
+  FUNDING_MOVE_STATUS_DONE = 4;
+  // The issuer refused or could not be reached in time.
+  FUNDING_MOVE_STATUS_FAILED = 5;
+  // Not needed any more (the state changed): re-decided.
+  FUNDING_MOVE_STATUS_CANCELLED = 6;
+}
+
+// FundingReason is why a move was made — the decision, as a fact.
+enum FundingReason {
+  FUNDING_REASON_UNSPECIFIED = 0;
+  // The first deposit of a new card.
+  FUNDING_REASON_ISSUE = 1;
+  // Below the target of its places.
+  FUNDING_REASON_TARGET = 2;
+  // Below its buffer (no fresh data of its places).
+  FUNDING_REASON_BUFFER = 3;
+  // A charge was declined for an empty card.
+  FUNDING_REASON_DECLINED_EMPTY = 4;
+  // More than twice the target for an hour.
+  FUNDING_REASON_SURPLUS = 5;
+  // Every place is dead.
+  FUNDING_REASON_PLACES_DEAD = 6;
+  // No charges for days.
+  FUNDING_REASON_IDLE = 7;
+  // A person paused the card.
+  FUNDING_REASON_PAUSED = 8;
+  // A person resumed it, or pressed «Докинуть сейчас».
+  FUNDING_REASON_MANUAL = 9;
+  // A charge came from a place that is not ours.
+  FUNDING_REASON_FOREIGN_CHARGE = 10;
+  // Dead for days: closed.
+  FUNDING_REASON_DEAD_CLOSE = 11;
+  // A person confirmed the place («Это мой кабинет»).
+  FUNDING_REASON_PLACE_CONFIRMED = 12;
+  // A person closed the card.
+  FUNDING_REASON_CLOSED = 13;
+}
+
+// FundingMove is one line of the card's money journal: written BEFORE the
+// issuer is asked, with what the decision was made of.
+message FundingMove {
+  string id = 1;
+  FundingMoveKind kind = 2;
+  FundingMoveStatus status = 3;
+  FundingReason reason = 4;
+  // The reason in words for a person.
+  string reason_text = 5;
+  // How much.
+  Money amount = 6;
+  // What was on the card before and the target it was moved to.
+  Money balance_before = 7;
+  Money target = 8;
+  // The inputs of the decision (places, target calculation), as JSON — the
+  // investigation's source, shown in the card's history.
+  string inputs_json = 9;
+  // Who asked; unset when the platform decided.
+  optional Principal actor = 10;
+  // The issuer's refusal in the platform's words, when FAILED.
+  string error = 11;
+  google.protobuf.Timestamp created_at = 12;
+  optional google.protobuf.Timestamp finished_at = 13;
+}
+
+// PlaceBilling is what the place will charge next.
+message PlaceBilling {
+  Money threshold = 1;
+  Money unbilled = 2;
+  Money spend_per_hour = 3;
+  optional google.protobuf.Timestamp next_bill_at = 4;
+  // When it was read: ≤ 15 min the place counts by its expectation, up to a
+  // day the card falls back to its buffer, older the place is UNKNOWN.
+  google.protobuf.Timestamp observed_at = 5;
+  // Where it was read, the answerer's word.
+  string source = 6;
+  bool primary_method = 7;
+}
+
+// FundingPlace is a place a top-up card pays at, with what it will charge
+// (Card.places is the short view every card has).
+message FundingPlace {
+  string place_ref = 1;
+  // The place's name for people (the places port's Place.name: the ad
+  // account's name), what «Это мой кабинет» shows.
+  string name = 2;
+  // A link for a person.
+  string url = 3;
+  PlaceLink link = 4;
+  PlaceState state = 5;
+  // The answerer's words for the state.
+  string state_reason = 6;
+  optional google.protobuf.Timestamp state_since = 7;
+  // Unset when never read.
+  optional PlaceBilling billing = 8;
+  // What this place adds to the card's target; unset when its data is not
+  // fresh enough to count.
+  optional Money expectation = 9;
+  // Set when a person confirmed the place («Это мой кабинет»).
+  optional Principal confirmed_by = 10;
+  optional google.protobuf.Timestamp confirmed_at = 11;
+  // When the platform last heard of the place.
+  google.protobuf.Timestamp seen_at = 12;
+}
+
+// ChargeVerdictKind is whom a charge came from.
+enum ChargeVerdictKind {
+  CHARGE_VERDICT_KIND_UNSPECIFIED = 0;
+  // From one of the organisation's places (place_ref).
+  CHARGE_VERDICT_KIND_MATCHED = 1;
+  // The places' billing is older than the charge: waiting for it.
+  CHARGE_VERDICT_KIND_AWAITING = 2;
+  // The places were read after the charge and none has it: not ours.
+  CHARGE_VERDICT_KIND_FOREIGN = 3;
+  // No place of the organisation carries the card at all.
+  CHARGE_VERDICT_KIND_NO_PLACE = 4;
+  // Nothing can be said (not a charge of an ad platform, no data).
+  CHARGE_VERDICT_KIND_UNKNOWN = 5;
+  // No verdict a day after the charge: «не сверено». Funding goes on by
+  // the buffer.
+  CHARGE_VERDICT_KIND_UNRECONCILED = 6;
+  // The issuer declined the charge (or it expired) and no verdict came in
+  // its day: no money moved, nothing to reconcile.
+  CHARGE_VERDICT_KIND_DECLINED = 7;
+}
+
+// ChargeVerdict is one charge of the card and whom it came from.
+message ChargeVerdict {
+  // The card's transaction.
+  string transaction_id = 1;
+  Money amount = 2;
+  google.protobuf.Timestamp charged_at = 3;
+  // As the issuer showed it.
+  string descriptor = 4;
+  ChargeVerdictKind verdict = 5;
+  // MATCHED: where.
+  string place_ref = 6;
+  string place_name = 7;
+  google.protobuf.Timestamp first_seen_at = 8;
+  optional google.protobuf.Timestamp decided_at = 9;
+  // The evidence (candidates and how fresh their billing was), as JSON.
+  string evidence_json = 10;
+}
+
+// CardFundingSummary is the card's money in one place.
+message CardFundingSummary {
+  CardFunding funding = 1;
+  FundingState state = 2;
+  // What the issuer says is on the card, and when it said so.
+  optional Money on_card_usd = 3;
+  optional google.protobuf.Timestamp on_card_observed_at = 4;
+  // What the platform keeps on the card now.
+  optional Money target_usd = 5;
+  // What the card holds when its places cannot be read (2 × its largest
+  // charge in 7 days, within the organisation's bounds).
+  Money buffer_usd = 6;
+  // Whether the target is the buffer (no fresh place data).
+  bool target_is_buffer = 7;
+  optional ExpectedCharge next_charge = 8;
+  // The limit left on the card: the target never goes above it.
+  optional Money limit_left = 9;
+  // Since when the issuer refuses to fund this card while it funds the
+  // others (the first refusal of the streak); unset while it funds it. Only a
+  // person helps then: an administrator funds it by hand at the issuer.
+  optional google.protobuf.Timestamp refused_since = 10;
+}
+
+// TopupSettings are the organisation's settings of top-up cards. Defaults
+// live in code; every saved change is audited.
+message TopupSettings {
+  // Offer the issuers' top-up programmes (IssuingService.ListBins, funding
+  // CARD_FUNDING_TOPUP) and issue top-up cards from them. Off: they are not
+  // listed and every card is a limit card, as before.
+  bool topup_issue = 1;
+  AntifraudMode antifraud_mode = 2;
+  BufferMode buffer_mode = 3;
+  // The buffer's bounds; unset = the mode's own.
+  optional Money buffer_min = 4;
+  optional Money buffer_max = 5;
+  // Take the money back from a card with no charges for idle_days (only
+  // UNKNOWN places: idle_days_unknown).
+  bool idle_enabled = 6;
+  int32 idle_days = 7 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 60
+  }];
+  int32 idle_days_unknown = 8 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 60
+  }];
+  // Close a card whose places have all been dead this many days.
+  int32 dead_close_days = 9 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 90
+  }];
+  // The most one card may hold; unset = off.
+  optional Money cap_per_card = 10;
+  // Who changed them last, when; unset = defaults.
+  optional Principal updated_by = 11;
+  optional google.protobuf.Timestamp updated_at = 12;
+  // The people who issue top-up cards while topup_issue is off — the
+  // rollout's first candidates; with topup_issue on, everyone does. Input
+  // reads only each id (a person's sub); one of no member is dropped on save.
+  repeated Principal topup_issue_people = 13 [(buf.validate.field).repeated.max_items = 200];
+  // How far asking the card's person about unexplained charges is rolled
+  // out; unset = SHADOW.
+  ChargeAskMode charge_ask_mode = 14;
+}
+
+// ChargeAskMode is how far the organisation has rolled out asking the
+// card's person about charges no place's billing explains (ChargeAsk).
+enum ChargeAskMode {
+  CHARGE_ASK_MODE_UNSPECIFIED = 0;
+  // Asks are opened, stepped and counted; nobody is shown or told (the
+  // default — the rollout is decided on these numbers).
+  CHARGE_ASK_MODE_SHADOW = 1;
+  // The person sees the ask on the card and in the cabinet's banner; no
+  // message is sent.
+  CHARGE_ASK_MODE_SHOW = 2;
+  // Also sent to the person and reminded after a day; a silence of three
+  // days is told to the administrators.
+  CHARGE_ASK_MODE_ASK = 3;
+}
+
+// AntifraudMode is what a charge from a foreign place does.
+enum AntifraudMode {
+  ANTIFRAUD_MODE_UNSPECIFIED = 0;
+  // Verdicts, logs, metrics and a warning to the organisation; no money is
+  // moved and nothing is paused.
+  ANTIFRAUD_MODE_OBSERVE = 1;
+  // The card's money goes back and the card is paused.
+  ANTIFRAUD_MODE_ACT = 2;
+}
+
+// BufferMode is how much a card holds when its places cannot be read.
+enum BufferMode {
+  BUFFER_MODE_UNSPECIFIED = 0;
+  // 1.5 × the largest charge in 7 days, at least $10.
+  BUFFER_MODE_ECONOMY = 1;
+  // 2 ×, $20–150.
+  BUFFER_MODE_NORMAL = 2;
+  // 3 ×, $50–300.
+  BUFFER_MODE_ROOMY = 3;
+}
+
+message GetTopupSettingsRequest {}
+
+message GetTopupSettingsResponse {
+  TopupSettings settings = 1;
+}
+
+message SaveTopupSettingsRequest {
+  TopupSettings settings = 1 [(buf.validate.field).required = true];
+}
+
+message SaveTopupSettingsResponse {
+  TopupSettings settings = 1;
+}
+
+message GetTopupAccountRequest {}
+
+// FundingStateCount is how many top-up cards stand in a state.
+message FundingStateCount {
+  FundingState state = 1;
+  int32 cards = 2;
+}
+
+message GetTopupAccountResponse {
+  // The issuer account's name; empty for a PLATFORM organisation.
+  string account_name = 1;
+  // What waits on the issuer account; unset for a PLATFORM organisation or
+  // when the issuer did not say.
+  optional Money available = 2;
+  // On every top-up card together, and their targets.
+  Money on_cards = 3;
+  Money target = 4;
+  // Taken back to the account in the last 7 days.
+  Money returned_7d = 5;
+  // Charges declined for an empty card in the last 7 days.
+  int32 declines_empty_7d = 6;
+  // How long `available` lasts at the cards' spend of the last 7 days;
+  // unset when nothing is spent or available is unknown.
+  optional double days_left = 7;
+  // Moves waiting for money on the account.
+  int32 queued_moves = 8;
+  repeated FundingStateCount states = 9;
+  // Charges a day old without a verdict.
+  int32 unreconciled = 10;
+}
+
+message GetCardFundingRequest {
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  // How many journal lines and charges; 0 = 50.
+  int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 500
+  }];
+}
+
+message GetCardFundingResponse {
+  CardFundingSummary summary = 1;
+  // Newest first.
+  repeated FundingMove moves = 2;
+  repeated FundingPlace places = 3;
+  // Newest first.
+  repeated ChargeVerdict charges = 4;
+}
+
+message FundNowRequest {
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  // One press of the button, kept across retries.
+  string request_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message FundNowResponse {
+  // The move made (or the open one the card already had).
+  FundingMove move = 1;
+  CardFundingSummary summary = 2;
+}
+
+message ConfirmPlaceRequest {
+  string card_id = 1 [(buf.validate.field).string.min_len = 1];
+  // The place the person says is theirs (a place_ref of GetCardFunding, or
+  // the place a foreign charge came from).
+  string place_ref = 2 [(buf.validate.field).string.min_len = 1];
+  // The charge that froze the card, when confirming its place.
+  string transaction_id = 3;
+}
+
+message ConfirmPlaceResponse {
+  CardFundingSummary summary = 1;
+}
+
+// ChargeAskAnswer is how an ask was closed.
+enum ChargeAskAnswer {
+  // Open: nobody answered yet.
+  CHARGE_ASK_ANSWER_UNSPECIFIED = 0;
+  // The person says the charges are theirs.
+  CHARGE_ASK_ANSWER_MINE = 1;
+  // Theirs, but the ad account cannot be reached any more — why nobody
+  // reads its billing.
+  CHARGE_ASK_ANSWER_LOST_ACCESS = 2;
+  // The person does not know them: the card is paused.
+  CHARGE_ASK_ANSWER_NOT_MINE = 3;
+  // A place's billing showed every charge before anyone answered (the
+  // platform's, never a person's answer).
+  CHARGE_ASK_ANSWER_FOUND = 4;
+}
+
+// ChargeAsk is one card's ask about its unexplained charges: money left the
+// card (completed, above $1) and no place's billing shows it — «не сверено»
+// or a foreign place. Every such charge of the card joins its one open ask
+// until someone answers.
+message ChargeAsk {
+  string id = 1;
+  string card_id = 2;
+  string card_name = 3;
+  string last_four = 4;
+  // Whose card it was at its first charge; unset = the organisation's own.
+  optional Principal person = 5;
+  google.protobuf.Timestamp opened_at = 6;
+  // When the person was asked (in the mode named), reminded, and the
+  // administrators told of a silence.
+  optional google.protobuf.Timestamp asked_at = 7;
+  ChargeAskMode asked_mode = 8;
+  optional google.protobuf.Timestamp reminded_at = 9;
+  optional google.protobuf.Timestamp escalated_at = 10;
+  ChargeAskAnswer answer = 11;
+  optional Principal answered_by = 12;
+  optional google.protobuf.Timestamp answered_at = 13;
+  string note = 14;
+  // The answer paused the card.
+  bool paused = 15;
+  reserved 16;
+  reserved "why";
+  // The charges still unexplained, and their money.
+  int32 unexplained = 17;
+  Money unexplained_amount = 18;
+  // Every charge of the ask, newest first (a matched one was found since).
+  repeated ChargeVerdict charges = 19;
+  // Why it asks; the cabinet words it in the reader's language.
+  ChargeAskReason reason = 20;
+  // BILLING_STALE: when the card's ad accounts' billing was last read.
+  optional google.protobuf.Timestamp billing_seen_at = 21;
+}
+
+// ChargeAskReason is why an ask asks.
+enum ChargeAskReason {
+  CHARGE_ASK_REASON_UNSPECIFIED = 0;
+  // A charge's payment reference is in no billing of the organisation's ad
+  // accounts with the card — likely somebody else's account.
+  CHARGE_ASK_REASON_FOREIGN = 1;
+  // The card has no ad account of the organisation, and money left it.
+  CHARGE_ASK_REASON_NO_PLACE = 2;
+  // No ad account's billing of the card shows them, and their billing is
+  // not readable at all.
+  CHARGE_ASK_REASON_BILLING_UNREAD = 3;
+  // No ad account's billing of the card shows them; it was last read at
+  // billing_seen_at (often: an account nobody can open any more).
+  CHARGE_ASK_REASON_BILLING_STALE = 4;
+}
+
+// ChargeAskStats are the numbers of the asks opened in the window.
+message ChargeAskStats {
+  int32 asks = 1;
+  int32 people = 2;
+  int32 cards = 3;
+  int32 charges = 4;
+  Money amount = 5;
+  int32 mine = 6;
+  int32 lost_access = 7;
+  int32 not_mine = 8;
+  int32 found = 9;
+  int32 open = 10;
+  Money open_amount = 11;
+  // Asks whose silence was (or in SHADOW would have been) told to the
+  // administrators.
+  int32 escalated = 12;
+}
+
+message ListChargeAsksRequest {
+  // Only the asks nobody answered yet.
+  bool open_only = 1;
+  // Only this card's asks.
+  string card_id = 2;
+}
+
+message ListChargeAsksResponse {
+  ChargeAskMode mode = 1;
+  repeated ChargeAsk asks = 2;
+  // An administrator's only.
+  optional ChargeAskStats stats = 3;
+}
+
+message AnswerChargeAskRequest {
+  string ask_id = 1 [(buf.validate.field).string.min_len = 1];
+  ChargeAskAnswer answer = 2 [(buf.validate.field).enum = {
+    in: [1, 2, 3]
+  }];
+  // LOST_ACCESS: also pause the card (NOT_MINE always pauses).
+  bool pause = 3;
+  string note = 4 [(buf.validate.field).string.max_len = 500];
+}
+
+message AnswerChargeAskResponse {
+  ChargeAsk ask = 1;
+}

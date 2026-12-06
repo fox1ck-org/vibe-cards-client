@@ -13,20 +13,20 @@ branch_protect: false
 specs: { required: false, paths: [docs/specs/] }
 
 worktree_setup:
-  - cd v2 && go mod download
-  - cd v2/conformance && go mod download
+  - cd v3 && go mod download
+  - cd v3/conformance && go mod download
 
 # `go test` IS here, unlike in the services: these tests are pure and need
 # nothing the workspace has not got, so leaving them out would drop the only
 # real check this repo has.
 worktree_checks:
   - name: build
-    run: cd v2 && go build ./...
-  # cards.v2: the client module (stdlib only) and its conformance module,
+    run: cd v3 && go build ./...
+  # cards.v2 API, module v3: the client module (stdlib only) and its conformance module,
   # which runs it against handlers generated from the cards.v2 proto.
-  - name: v2-vet
-    run: cd v2 && go vet ./...
-  - name: v2-test
-    run: cd v2 && go test ./...
-  - name: v2-conformance
-    run: cd v2/conformance && go test ./...
+  - name: v3-vet
+    run: cd v3 && go vet ./...
+  - name: v3-test
+    run: cd v3 && go test ./...
+  - name: v3-conformance
+    run: cd v3/conformance && go test ./...

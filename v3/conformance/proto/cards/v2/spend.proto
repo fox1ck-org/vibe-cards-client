@@ -1,0 +1,199 @@
+syntax = "proto3";
+
+package cards.v2;
+
+import "buf/validate/validate.proto";
+import "cards/v2/common.proto";
+import "google/protobuf/timestamp.proto";
+import "vibe/api/v1/api.proto";
+
+option go_package = "github.com/fox1ck-org/vibe-cards/gen/cards/v2;cardsv2";
+
+// SpendService answers every "how much, where, by whom" with one query:
+// totals, groups and a series over the cards a Filter selects, or the
+// operations themselves when nothing is grouped. The totals equal the sum of
+// the operations they cover — there is no second ledger to disagree with.
+//
+// Visibility is CardService's: only cards the caller can see are counted —
+// except the caller's own spend (QueryRequest.spent_by "me"), which is theirs
+// on whichever card it landed. A person who sees only their part (a member)
+// and names neither spent_by nor card_ids is answered their own spend: the
+// cards in their hands that hang on somebody else are that person's money.
+service SpendService {
+  option (vibe.api.v1.service) = {
+    visibility: VISIBILITY_PUBLIC
+    stability: STABILITY_BETA
+  };
+  // Query answers totals, groups, a series or the operations themselves over
+  // the cards the filter selects in the range — the caller's own spend on
+  // any card, anybody else's for an admin or a viewer.
+  rpc Query(QueryRequest) returns (QueryResponse) {
+    option (vibe.api.v1.method) = {
+      assistant: {tool: "cards_spend_query", title: "Траты"}
+      summary: "Траты карт за период, по картам, людям или местам."
+      scope: "cards:read"
+      errors: "not_allowed"
+      errors: "invalid_filter"
+      help: "guides/operations"
+    };
+  }
+}
+
+// GroupBy is what the totals are grouped by.
+enum GroupBy {
+  // No grouping: the response carries the operations, paged.
+  GROUP_BY_UNSPECIFIED = 0;
+  // By card.
+  GROUP_BY_CARD = 1;
+  // Whose the spend is (see QueryRequest.spent_by): the card's person (its
+  // owner), else the holder at the time of an organisation's card
+  // (history before 2026-12-06).
+  GROUP_BY_PERSON = 2;
+  // The issuer account (OWN mode only; PLATFORM groups everything as one).
+  GROUP_BY_ISSUER = 3;
+  // By merchant.
+  GROUP_BY_MERCHANT = 4;
+  // An operation on a card with two labels counts in both.
+  GROUP_BY_LABEL = 5;
+  // Usage.app of the card at the time.
+  GROUP_BY_USAGE = 6;
+}
+
+// Buckets start at local midnight (DAY) or on the local hour (HOUR) in the
+// organisation's report_time_zone (IssuingService.GetSettings), and the series
+// has one point per bucket of the range, zero where nothing was spent.
+enum Bucket {
+  // No series.
+  BUCKET_UNSPECIFIED = 0;
+  // One point per local hour.
+  BUCKET_HOUR = 1;
+  // One point per local day.
+  BUCKET_DAY = 2;
+}
+
+// QueryRequest is one spend question.
+message QueryRequest {
+  // Which cards; empty: every card the caller can see.
+  Filter filter = 1;
+  // The time range of the operations.
+  TimeRange range = 2 [(buf.validate.field).required = true];
+  // Empty: every status. The statuses select the operations FIRST; every
+  // total, group, point and page is computed over what they kept. So
+  // [COMPLETED] answers refunds = 0 and declines = 0, and [DECLINED] answers
+  // spent = 0 with every decline counted.
+  repeated TxStatus tx_status = 3;
+  // What to group by; unset: the operations themselves.
+  GroupBy group_by = 4;
+  // The series' bucket; unset: no series.
+  Bucket bucket = 5;
+  // The same totals over the range just before, for "+12% к прошлой неделе".
+  bool compare_previous = 6;
+  // Operations page when group_by is unset.
+  PageRequest page = 7;
+  // Only the operations whose spend is these people's ("me" is the caller).
+  // A card counts on the person it hangs on: an operation is the spend of
+  // the card's owner when that is a person, else of who held the
+  // organisation's card when it landed — one rule, the books' too, so a
+  // buyer's month is the same in every app and in finance. Whose hands
+  // worked the card (Usage.operator) is only who did it. Your own
+  // spend is yours to read even on a card you do not see otherwise; anybody
+  // else's needs an administrator or a viewer (ERROR_REASON_NOT_ALLOWED).
+  repeated string spent_by = 8;
+}
+
+// QueryResponse is the answer to a spend question.
+message QueryResponse {
+  // The totals over everything selected.
+  SpendTotals totals = 1;
+  // The same totals over the range just before; set with compare_previous.
+  optional SpendTotals previous = 2;
+  // One entry per group, when group_by is set.
+  repeated SpendGroup groups = 3;
+  // One point per bucket, when bucket is set.
+  repeated SpendPoint series = 4;
+  // The operations, when group_by is unset.
+  repeated Transaction transactions = 5;
+  // The operations' page, when group_by is unset.
+  PageResponse page = 6;
+}
+
+// SpendTotals are the totals over a set of operations.
+message SpendTotals {
+  // completed + pending − refunded: what the cards actually spent. A decline
+  // spends nothing.
+  Money spent = 1;
+  // What the issuers charged.
+  Money issuer_fees = 2;
+  // What the platform charged (PLATFORM mode; zero on a zero tariff).
+  Money platform_fees = 3;
+  // Every operation counted, declines and refunds included.
+  int32 operations = 4;
+  // Operations in REFUNDED.
+  int32 refunds = 5;
+  // Operations in DECLINED.
+  int32 declines = 6;
+  // Cards with at least one operation.
+  int32 cards = 7;
+}
+
+// SpendGroup is the totals of one group.
+message SpendGroup {
+  // The card id, principal id, issuer account id, merchant, label or app;
+  // empty for "none" (a card nobody held).
+  string key = 1;
+  // What to show: "•4242" for a card, the person's name for a person, the
+  // account's, label's or merchant's name otherwise.
+  string label = 2;
+  // The group's totals.
+  SpendTotals totals = 3;
+  // GROUP_BY_PERSON only: whether the key is a person or a service
+  // (KIND_UNSPECIFIED for "none").
+  Principal.Kind principal_kind = 4;
+}
+
+// SpendPoint is one bucket of the series.
+message SpendPoint {
+  // The start of the bucket.
+  google.protobuf.Timestamp at = 1;
+  // What was spent in the bucket.
+  Money spent = 2;
+}
+
+// Transaction is one operation on a card.
+message Transaction {
+  // The operation's id.
+  string id = 1;
+  // The card the operation was on.
+  string card_id = 2;
+  // The operation's amount.
+  Money amount = 3;
+  // What the issuer charged, as the issuer reported it.
+  Money issuer_fee = 4;
+  // What the issuer should have charged by its fee terms; a difference is
+  // an unexpected charge to look at. Unset when the terms are unknown.
+  optional Money expected_issuer_fee = 5;
+  // What the platform charged (PLATFORM mode).
+  Money platform_fee = 6;
+  // The merchant's name.
+  string merchant = 7;
+  // The acquirer's line ("FACEBK*W59P54WZN4"), where a verification code
+  // sits next to the amount.
+  string descriptor = 8;
+  // The merchant category code.
+  string mcc = 9;
+  // ISO 3166-1 alpha-2.
+  string country = 10;
+  // Where the operation stands.
+  TxStatus status = 11;
+  // When the operation happened.
+  google.protobuf.Timestamp at = 12;
+  // Stable reference in the issuer's own ledger. Available when the caller
+  // can read OWN issuing settings; empty in PLATFORM mode or when unknown.
+  string issuer_reference = 13;
+  // The operation in the merchant's currency, when the issuer converted it
+  // and says so.
+  optional Money original_amount = 14;
+  // original_amount's currency → amount's rate, as the issuer gave it (or
+  // as its two amounts imply).
+  optional Decimal fx_rate = 15;
+}
