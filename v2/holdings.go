@@ -6,9 +6,15 @@ import (
 	"fmt"
 )
 
+// HoldingService is deprecated in cards.v2: holding goes away (vibe-cards
+// #303). Where a card works is CardService.AddUsage / RemoveUsage (usages.go);
+// who may use a card is its owner and the people it is shared with for USE.
+// These calls keep working until vibe-cards removes the service.
 const holdingService = "/cards.v2.HoldingService/"
 
 // TakeInput puts a card in somebody's hands.
+//
+// Deprecated: see Take.
 type TakeInput struct {
 	CardID string `json:"cardId"`
 	// Who will hold it. Nil: the caller — or, for a service, the person
@@ -27,6 +33,9 @@ type TakeInput struct {
 // (ErrCardNotActive), held by nobody else (ErrHeldByOther), and the
 // holder's own or shared with them for USE (ErrNotSharedForUse). Taking a
 // card the holder already holds changes nothing and is not an error.
+//
+// Deprecated: holding goes away. AddUsage (Exclusive claims) records where a card
+// works without taking it.
 func (c *Client) Take(ctx context.Context, in TakeInput) (*Card, error) {
 	var out cardResponse
 	if err := c.call(ctx, holdingService+"Take", in, &out, false); err != nil {
@@ -37,6 +46,8 @@ func (c *Client) Take(ctx context.Context, in TakeInput) (*Card, error) {
 
 // TakeFirstInput is "any card like this": the filter picks the candidates,
 // the rest is what Take records.
+//
+// Deprecated: see TakeFirst.
 type TakeFirstInput struct {
 	// Narrows the candidates. Holder is forced to Nobody; Status defaults
 	// to ACTIVE. Filters run with the CALLER's visibility — under
@@ -54,15 +65,18 @@ type TakeFirstInput struct {
 	MaxAttempts int
 }
 
-// skippable are the refusals that mean "not this card, try the next one":
-// another taker won the race, the card stopped being active, it went away,
-// or it is visible to the caller but not usable by the holder.
-var skippable = []error{ErrHeldByOther, ErrCardNotActive, ErrNotFound, ErrNotSharedForUse}
+// takeSkippable are the refusals that mean "not this card, try the next
+// one" to TakeFirst: another taker won the race, the card stopped being
+// active, it went away, or it is visible to the caller but not usable by the
+// holder.
+var takeSkippable = []error{ErrHeldByOther, ErrCardNotActive, ErrNotFound, ErrNotSharedForUse}
 
 // TakeFirst lists the cards nobody holds that match the filter and takes
 // the first one it can, moving to the next when another taker won the race
 // (ErrHeldByOther) or the card stopped being usable. It answers
 // ErrNoCardAvailable when none could be taken; any other refusal stops it.
+//
+// Deprecated: ClaimFirst claims the first free card without taking it.
 func (c *Client) TakeFirst(ctx context.Context, in TakeFirstInput) (*Card, error) {
 	if c == nil {
 		return nil, ErrNotConfigured
@@ -95,7 +109,7 @@ func (c *Client) TakeFirst(ctx context.Context, in TakeFirstInput) (*Card, error
 			if err == nil {
 				return card, nil
 			}
-			if !isSkippable(err) {
+			if !isAny(err, takeSkippable) {
 				return nil, err
 			}
 		}
@@ -106,8 +120,8 @@ func (c *Client) TakeFirst(ctx context.Context, in TakeFirstInput) (*Card, error
 	}
 }
 
-func isSkippable(err error) bool {
-	for _, s := range skippable {
+func isAny(err error, of []error) bool {
+	for _, s := range of {
 		if errors.Is(err, s) {
 			return true
 		}
@@ -118,6 +132,8 @@ func isSkippable(err error) bool {
 // Return hands the card back to its owner: the holding ends, the usages
 // added under it are removed, and the card's limit drops so a card nobody
 // holds cannot spend even if its number leaked.
+//
+// Deprecated: RemoveUsage; a card stays its owner's.
 func (c *Client) Return(ctx context.Context, cardID, reason string) (*Card, error) {
 	var out cardResponse
 	if err := c.call(ctx, holdingService+"Return",
@@ -129,6 +145,8 @@ func (c *Client) Return(ctx context.Context, cardID, reason string) (*Card, erro
 
 // Transfer hands a held card to somebody else without it moving; the
 // usages stay.
+//
+// Deprecated: share the card for USE (Share) instead.
 func (c *Client) Transfer(ctx context.Context, cardID string, to Principal, reason string) (*Card, error) {
 	in := struct {
 		CardID string    `json:"cardId"`
@@ -137,30 +155,6 @@ func (c *Client) Transfer(ctx context.Context, cardID string, to Principal, reas
 	}{cardID, to, reason}
 	var out cardResponse
 	if err := c.call(ctx, holdingService+"Transfer", in, &out, false); err != nil {
-		return nil, err
-	}
-	return out.Card, nil
-}
-
-// AddUsage records where the card works. Idempotent by (card, app,
-// external id): adding the same usage again updates its url and label.
-func (c *Client) AddUsage(ctx context.Context, cardID string, u Usage) (*Card, error) {
-	in := struct {
-		CardID string `json:"cardId"`
-		Usage  Usage  `json:"usage"`
-	}{cardID, Usage{App: u.App, ExternalID: u.ExternalID, URL: u.URL, Label: u.Label}}
-	var out cardResponse
-	if err := c.call(ctx, holdingService+"AddUsage", in, &out, false); err != nil {
-		return nil, err
-	}
-	return out.Card, nil
-}
-
-// RemoveUsage forgets one usage; the card and its other usages stay.
-func (c *Client) RemoveUsage(ctx context.Context, cardID, app, externalID, reason string) (*Card, error) {
-	in := map[string]string{"cardId": cardID, "app": app, "externalId": externalID, "reason": reason}
-	var out cardResponse
-	if err := c.call(ctx, holdingService+"RemoveUsage", in, &out, false); err != nil {
 		return nil, err
 	}
 	return out.Card, nil

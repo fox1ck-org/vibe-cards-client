@@ -21,6 +21,9 @@ func TestNilClientAndMissingCredential(t *testing.T) {
 	if _, err := c.TakeFirst(context.Background(), TakeFirstInput{}); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("nil client TakeFirst: %v", err)
 	}
+	if _, err := c.ClaimFirst(context.Background(), ClaimFirstInput{}); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("nil client ClaimFirst: %v", err)
+	}
 	if New("", "vck_x") != nil {
 		t.Fatal("New without a URL must be nil")
 	}
@@ -208,6 +211,79 @@ func TestTakeFirstSkipsCardsSomebodyElseGot(t *testing.T) {
 		return 403, reasonBody("not_allowed", "permission_denied")
 	}
 	if _, err := c.TakeFirst(context.Background(), TakeFirstInput{Filter: Filter{Labels: []string{"uk"}}}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("stop: %v", err)
+	}
+}
+
+func TestClaimFirstSkipsCardsAnotherClaimGot(t *testing.T) {
+	var claims []string
+	rec := &recorder{}
+	rec.handlers = map[string]func(string) (int, string){
+		"/cards.v2.CardService/List": func(body string) (int, string) {
+			var in struct {
+				Filter Filter `json:"filter"`
+				Page   Page   `json:"page"`
+			}
+			_ = json.Unmarshal([]byte(body), &in)
+			if in.Filter.InUse == nil || *in.Filter.InUse || len(in.Filter.Holder) != 0 ||
+				len(in.Filter.Status) != 1 || in.Filter.Status[0] != CardStatusActive ||
+				len(in.Filter.Owner) != 1 || in.Filter.Owner[0] != Me {
+				return 400, `{"code":"invalid_argument","message":"bad filter"}`
+			}
+			if in.Page.Token == "" {
+				return 200, `{"cards":[{"id":"a"},{"id":"b"}],"page":{"nextPageToken":"p2"}}`
+			}
+			return 200, `{"cards":[{"id":"c"}],"page":{"nextPageToken":""}}`
+		},
+		"/cards.v2.CardService/AddUsage": func(body string) (int, string) {
+			var in struct {
+				CardID    string  `json:"cardId"`
+				Usage     Usage   `json:"usage"`
+				Exclusive bool    `json:"exclusive"`
+				Limits    *Limits `json:"limits"`
+			}
+			_ = json.Unmarshal([]byte(body), &in)
+			if !in.Exclusive || in.Usage.App != "vibe-accounts" || in.Limits == nil || in.Usage.AddedBy != nil {
+				return 400, `{"code":"invalid_argument","message":"not a claim"}`
+			}
+			claims = append(claims, in.CardID)
+			switch in.CardID {
+			case "a":
+				return 400, reasonBody("card_in_use", "failed_precondition")
+			case "b":
+				return 400, reasonBody("card_not_active", "failed_precondition")
+			}
+			return 200, `{"card":{"id":"` + in.CardID + `","usages":[{"app":"vibe-accounts","externalId":"acc-1"}]}}`
+		},
+	}
+	srv := httptest.NewServer(rec)
+	defer srv.Close()
+	c := New(srv.URL, "vck_service")
+	in := ClaimFirstInput{
+		Filter: Filter{Owner: []string{Me}, InUse: new(bool)},
+		Usage:  Usage{App: "vibe-accounts", ExternalID: "acc-1", AddedBy: &Principal{ID: "ignored"}},
+		Limits: &Limits{Total: &Money{Minor: 100, Currency: "USD"}},
+	}
+	yes := true
+	in.Filter.InUse = &yes // forced back to false
+
+	card, err := c.ClaimFirst(context.Background(), in)
+	if err != nil || card.ID != "c" || !card.InUse() || strings.Join(claims, ",") != "a,b,c" {
+		t.Fatalf("card %+v, err %v, claims %v", card, err, claims)
+	}
+
+	claims = nil
+	in.MaxAttempts = 2
+	if _, err := c.ClaimFirst(context.Background(), in); !errors.Is(err, ErrNoCardAvailable) || len(claims) != 2 {
+		t.Fatalf("budget: %v %v", err, claims)
+	}
+
+	// A refusal that is not about the card stops the search.
+	rec.handlers["/cards.v2.CardService/AddUsage"] = func(string) (int, string) {
+		return 403, reasonBody("not_allowed", "permission_denied")
+	}
+	in.MaxAttempts = 0
+	if _, err := c.ClaimFirst(context.Background(), in); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("stop: %v", err)
 	}
 }

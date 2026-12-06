@@ -109,7 +109,7 @@ message Filter {
   repeated string owner = 2;
   // Who holds the card now. Principal ids; "me" is the caller; "none" is a
   // card nobody holds.
-  repeated string holder = 3;
+  repeated string holder = 3 [deprecated = true];
   repeated CardStatus status = 4;
   // Cards shared with these principals (directly, by label or as "all of the
   // owner's cards"). "me" is the caller.
@@ -134,6 +134,28 @@ message Filter {
   // external id is the client's own and means nothing without its app, so
   // this alone is refused (InvalidArgument).
   string usage_external_id = 11;
+  // true: cards that stand in at least one place; false: nowhere yet.
+  optional bool has_places = 12;
+  // Cards with at least one place in one of these states.
+  repeated PlaceState place_state = 13;
+  // true: cards with at least one live usage; false: with none.
+  optional bool in_use = 14;
+}
+
+// PlaceState mirrors card.places.v1.
+enum PlaceState {
+  PLACE_STATE_UNSPECIFIED = 0;
+  PLACE_STATE_ALIVE = 1;
+  PLACE_STATE_DEAD = 2;
+  PLACE_STATE_UNKNOWN = 3;
+}
+
+// PlaceLink mirrors card.places.v1.
+enum PlaceLink {
+  PLACE_LINK_UNSPECIFIED = 0;
+  PLACE_LINK_EXACT = 1;
+  PLACE_LINK_LAST4_EXPIRY = 2;
+  PLACE_LINK_LAST4 = 3;
 }
 
 message PageRequest {
@@ -206,4 +228,16 @@ enum ErrorReason {
   reserved "ERROR_REASON_NO_HOLDER_PROFILE";
   // Archiving holder data a BIN or account still resolves to.
   ERROR_REASON_PROFILE_IN_USE = 20;
+  ERROR_REASON_DEPOSITS_NOT_OPEN = 21;
+  ERROR_REASON_DEPOSIT_AMOUNT_BUSY = 22;
+  ERROR_REASON_PAYMENTS_UNAVAILABLE = 23;
+  ERROR_REASON_INVALID_FILTER = 24;
+  ERROR_REASON_DEPOSIT_METHOD_UNAVAILABLE = 25;
+  ERROR_REASON_DEPOSIT_RATE_UNAVAILABLE = 26;
+  ERROR_REASON_DEPOSIT_NOT_QUOTABLE = 27;
+  ERROR_REASON_TOPUP_ACCOUNT_EMPTY = 28;
+  ERROR_REASON_TOPUP_MOVE_OPEN = 29;
+  // An exclusive CardService.AddUsage found the card already working for
+  // another thing.
+  ERROR_REASON_CARD_IN_USE = 30;
 }

@@ -208,11 +208,14 @@ const (
 	// BulkAddLabels and BulkRemoveLabels use BulkInput.Labels.
 	BulkAddLabels    BulkAction = 5
 	BulkRemoveLabels BulkAction = 6
+	// BulkSetNote uses BulkInput.Note (empty takes the notes off).
+	BulkSetNote BulkAction = 7
 )
 
 var bulkActionNames = map[string]int32{
 	"BULK_ACTION_UNSPECIFIED": 0, "BULK_ACTION_PAUSE": 1, "BULK_ACTION_RESUME": 2, "BULK_ACTION_CLOSE": 3,
 	"BULK_ACTION_SET_LIMITS": 4, "BULK_ACTION_ADD_LABELS": 5, "BULK_ACTION_REMOVE_LABELS": 6,
+	"BULK_ACTION_SET_NOTE": 7,
 }
 
 func (a BulkAction) String() string               { return enumName(int32(a), bulkActionNames) }
@@ -319,5 +322,57 @@ func (s *IssuerOwner) UnmarshalJSON(b []byte) error {
 	if err == nil {
 		*s = IssuerOwner(n)
 	}
+	return err
+}
+
+// PlaceState is cards.v2.PlaceState: whether a place a card stands in can
+// still charge it.
+type PlaceState int32
+
+const (
+	PlaceStateUnspecified PlaceState = 0
+	// PlaceAlive: the place works and can charge the card.
+	PlaceAlive PlaceState = 1
+	// PlaceDead: switched off, closed, unsettled — it will not charge again.
+	PlaceDead PlaceState = 2
+	// PlaceUnknown: cannot be read now, or the data is more than a day old.
+	PlaceUnknown PlaceState = 3
+)
+
+var placeStateNames = map[string]int32{
+	"PLACE_STATE_UNSPECIFIED": 0, "PLACE_STATE_ALIVE": 1, "PLACE_STATE_DEAD": 2, "PLACE_STATE_UNKNOWN": 3,
+}
+
+func (s PlaceState) String() string               { return enumName(int32(s), placeStateNames) }
+func (s PlaceState) MarshalJSON() ([]byte, error) { return encodeEnum(int32(s)) }
+func (s *PlaceState) UnmarshalJSON(b []byte) error {
+	n, err := decodeEnum(b, placeStateNames)
+	*s = PlaceState(n)
+	return err
+}
+
+// PlaceLink is cards.v2.PlaceLink: how certain it is that the card is the
+// one in the place.
+type PlaceLink int32
+
+const (
+	PlaceLinkUnspecified PlaceLink = 0
+	// PlaceLinkExact: the place names this very card.
+	PlaceLinkExact PlaceLink = 1
+	// PlaceLinkLast4Expiry: last four digits and expiry agree.
+	PlaceLinkLast4Expiry PlaceLink = 2
+	// PlaceLinkLast4: only the last four digits agree.
+	PlaceLinkLast4 PlaceLink = 3
+)
+
+var placeLinkNames = map[string]int32{
+	"PLACE_LINK_UNSPECIFIED": 0, "PLACE_LINK_EXACT": 1, "PLACE_LINK_LAST4_EXPIRY": 2, "PLACE_LINK_LAST4": 3,
+}
+
+func (l PlaceLink) String() string               { return enumName(int32(l), placeLinkNames) }
+func (l PlaceLink) MarshalJSON() ([]byte, error) { return encodeEnum(int32(l)) }
+func (l *PlaceLink) UnmarshalJSON(b []byte) error {
+	n, err := decodeEnum(b, placeLinkNames)
+	*l = PlaceLink(n)
 	return err
 }

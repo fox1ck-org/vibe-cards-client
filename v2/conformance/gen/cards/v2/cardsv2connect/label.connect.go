@@ -44,6 +44,9 @@ const (
 	// LabelServiceDeleteLabelProcedure is the fully-qualified name of the LabelService's DeleteLabel
 	// RPC.
 	LabelServiceDeleteLabelProcedure = "/cards.v2.LabelService/DeleteLabel"
+	// LabelServiceRecolorLabelProcedure is the fully-qualified name of the LabelService's RecolorLabel
+	// RPC.
+	LabelServiceRecolorLabelProcedure = "/cards.v2.LabelService/RecolorLabel"
 )
 
 // LabelServiceClient is a client for the cards.v2.LabelService service.
@@ -55,6 +58,8 @@ type LabelServiceClient interface {
 	// DeleteLabel takes the label off every card and removes the shares and
 	// rules that target it.
 	DeleteLabel(context.Context, *connect.Request[v2.DeleteLabelRequest]) (*connect.Response[v2.DeleteLabelResponse], error)
+	// RecolorLabel gives the label another of the eight colours. An admin's.
+	RecolorLabel(context.Context, *connect.Request[v2.RecolorLabelRequest]) (*connect.Response[v2.RecolorLabelResponse], error)
 }
 
 // NewLabelServiceClient constructs a client for the cards.v2.LabelService service. By default, it
@@ -92,15 +97,22 @@ func NewLabelServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(labelServiceMethods.ByName("DeleteLabel")),
 			connect.WithClientOptions(opts...),
 		),
+		recolorLabel: connect.NewClient[v2.RecolorLabelRequest, v2.RecolorLabelResponse](
+			httpClient,
+			baseURL+LabelServiceRecolorLabelProcedure,
+			connect.WithSchema(labelServiceMethods.ByName("RecolorLabel")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // labelServiceClient implements LabelServiceClient.
 type labelServiceClient struct {
-	listLabels  *connect.Client[v2.ListLabelsRequest, v2.ListLabelsResponse]
-	createLabel *connect.Client[v2.CreateLabelRequest, v2.CreateLabelResponse]
-	renameLabel *connect.Client[v2.RenameLabelRequest, v2.RenameLabelResponse]
-	deleteLabel *connect.Client[v2.DeleteLabelRequest, v2.DeleteLabelResponse]
+	listLabels   *connect.Client[v2.ListLabelsRequest, v2.ListLabelsResponse]
+	createLabel  *connect.Client[v2.CreateLabelRequest, v2.CreateLabelResponse]
+	renameLabel  *connect.Client[v2.RenameLabelRequest, v2.RenameLabelResponse]
+	deleteLabel  *connect.Client[v2.DeleteLabelRequest, v2.DeleteLabelResponse]
+	recolorLabel *connect.Client[v2.RecolorLabelRequest, v2.RecolorLabelResponse]
 }
 
 // ListLabels calls cards.v2.LabelService.ListLabels.
@@ -123,6 +135,11 @@ func (c *labelServiceClient) DeleteLabel(ctx context.Context, req *connect.Reque
 	return c.deleteLabel.CallUnary(ctx, req)
 }
 
+// RecolorLabel calls cards.v2.LabelService.RecolorLabel.
+func (c *labelServiceClient) RecolorLabel(ctx context.Context, req *connect.Request[v2.RecolorLabelRequest]) (*connect.Response[v2.RecolorLabelResponse], error) {
+	return c.recolorLabel.CallUnary(ctx, req)
+}
+
 // LabelServiceHandler is an implementation of the cards.v2.LabelService service.
 type LabelServiceHandler interface {
 	ListLabels(context.Context, *connect.Request[v2.ListLabelsRequest]) (*connect.Response[v2.ListLabelsResponse], error)
@@ -132,6 +149,8 @@ type LabelServiceHandler interface {
 	// DeleteLabel takes the label off every card and removes the shares and
 	// rules that target it.
 	DeleteLabel(context.Context, *connect.Request[v2.DeleteLabelRequest]) (*connect.Response[v2.DeleteLabelResponse], error)
+	// RecolorLabel gives the label another of the eight colours. An admin's.
+	RecolorLabel(context.Context, *connect.Request[v2.RecolorLabelRequest]) (*connect.Response[v2.RecolorLabelResponse], error)
 }
 
 // NewLabelServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -165,6 +184,12 @@ func NewLabelServiceHandler(svc LabelServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(labelServiceMethods.ByName("DeleteLabel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	labelServiceRecolorLabelHandler := connect.NewUnaryHandler(
+		LabelServiceRecolorLabelProcedure,
+		svc.RecolorLabel,
+		connect.WithSchema(labelServiceMethods.ByName("RecolorLabel")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/cards.v2.LabelService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LabelServiceListLabelsProcedure:
@@ -175,6 +200,8 @@ func NewLabelServiceHandler(svc LabelServiceHandler, opts ...connect.HandlerOpti
 			labelServiceRenameLabelHandler.ServeHTTP(w, r)
 		case LabelServiceDeleteLabelProcedure:
 			labelServiceDeleteLabelHandler.ServeHTTP(w, r)
+		case LabelServiceRecolorLabelProcedure:
+			labelServiceRecolorLabelHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -198,4 +225,8 @@ func (UnimplementedLabelServiceHandler) RenameLabel(context.Context, *connect.Re
 
 func (UnimplementedLabelServiceHandler) DeleteLabel(context.Context, *connect.Request[v2.DeleteLabelRequest]) (*connect.Response[v2.DeleteLabelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cards.v2.LabelService.DeleteLabel is not implemented"))
+}
+
+func (UnimplementedLabelServiceHandler) RecolorLabel(context.Context, *connect.Request[v2.RecolorLabelRequest]) (*connect.Response[v2.RecolorLabelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cards.v2.LabelService.RecolorLabel is not implemented"))
 }

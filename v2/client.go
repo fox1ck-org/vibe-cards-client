@@ -108,8 +108,8 @@ type onBehalf struct {
 // Cards role from console, what they see, "me" in a Filter or a Principal.
 // What else the account may do is its ON_BEHALF_SCOPES: none — only
 // CardService.List and SpendService.Query; `on_behalf` — every call, with a
-// service's reach (take a card for a person it names, name who runs a
-// usage); `pan:redeem` — CardDetails. Both org and person are required; a
+// service's reach (claim a card for the person, name who runs a usage);
+// `pan:redeem` — CardDetails. Both org and person are required; a
 // call missing either fails here, before any request. The headers confer no
 // authority of their own and carry no role or email. Resolve a historical
 // subject of another realm through the identity directory first.

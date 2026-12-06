@@ -10,7 +10,7 @@ import vibecards "github.com/fox1ck-org/vibe-cards-client/v2"
 cards := vibecards.New(os.Getenv("VIBE_CARDS_URL"), os.Getenv("VIBE_CARDS_API_KEY"))
 ```
 
-See the [client guide](v2/README.md) for taking and returning cards, usages,
+See the [client guide](v2/README.md) for claiming cards (usages), places, notes,
 sharing, PAN tickets, 3DS, and typed errors. The repository root contains no Go
 module; run Go commands from `v2/` or `v2/conformance/`.
 

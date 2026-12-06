@@ -65,6 +65,16 @@ func TestReasonsMapToTheirErrors(t *testing.T) {
 		{ReasonLabelExists, "already_exists", ErrLabelExists},
 		{ReasonRuleInvalid, "invalid_argument", ErrRuleInvalid},
 		{ReasonProfileInUse, "failed_precondition", ErrProfileInUse},
+		{ReasonDepositsNotOpen, "failed_precondition", ErrDepositsNotOpen},
+		{ReasonDepositAmountBusy, "failed_precondition", ErrDepositAmountBusy},
+		{ReasonPaymentsUnavailable, "unavailable", ErrPaymentsUnavailable},
+		{ReasonInvalidFilter, "invalid_argument", ErrInvalidFilter},
+		{ReasonDepositMethodUnavailable, "failed_precondition", ErrDepositMethodUnavailable},
+		{ReasonDepositRateUnavailable, "unavailable", ErrDepositRateUnavailable},
+		{ReasonDepositNotQuotable, "failed_precondition", ErrDepositNotQuotable},
+		{ReasonTopUpAccountEmpty, "failed_precondition", ErrTopUpAccountEmpty},
+		{ReasonTopUpMoveOpen, "aborted", ErrTopUpMoveOpen},
+		{ReasonCardInUse, "failed_precondition", ErrCardInUse},
 	}
 	all := make([]error, 0, len(cases))
 	for _, c := range cases {

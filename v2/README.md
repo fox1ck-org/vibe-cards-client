@@ -17,12 +17,19 @@ The repository root contains no Go module. Import this `/v2` module.
 
 ## The model in one paragraph
 
-A card has an owner, at most one holder, labels, and usages (where it works).
-There are no pools and no "free cards": you **Take** a card that is yours or
-shared with you for USE, **AddUsage** to say where it works, **Return** it when
-done. "Any card labelled uk" is `List{labels: [uk], holder: [none]}` and a
-Take of the one picked — `TakeFirst` does that and moves on when somebody else
-won the race.
+A card has an owner, labels, a note, the places it stands in, and usages
+(where it works). Who may use a card is its owner and the people it is shared
+with for USE; nobody "holds" it. **AddUsage** with `Exclusive` claims a card
+for one thing — refused with `ErrCardInUse` when the card already works for
+another — and **RemoveUsage** forgets it when that thing is done; the card
+stays its owner's. "Any free card labelled uk" is `List{labels: [uk],
+in_use: false}` and an exclusive AddUsage of the one picked — `ClaimFirst`
+does that and moves on when another claim won the race. Without `Exclusive`
+a card works for several things at once.
+
+Holding (`Take`, `TakeFirst`, `Return`, `Transfer`, `Card.Holder`, `Held`,
+`HeldBy`, `Filter.Holder`) is **deprecated**: vibe-cards keeps serving it
+only until its clients have moved, then removes it.
 
 ## A service, for a person
 
@@ -33,15 +40,19 @@ won the race.
 ctx = vibecards.WithOnBehalf(ctx, orgID, buyerSub)
 usage := vibecards.Usage{App: "vibe-accounts", ExternalID: accountID, URL: accountURL, Label: "UK-01"}
 
-card, err := cards.TakeFirst(ctx, vibecards.TakeFirstInput{
-    Filter: vibecards.Filter{Labels: []string{"uk", "google"}, SharedWith: []string{buyerSub}},
-    Holder: &vibecards.Principal{Kind: vibecards.PrincipalPerson, ID: buyerSub},
+usage.Operator = &vibecards.Principal{Kind: vibecards.PrincipalPerson, ID: buyerSub} // who runs it
+
+// The buyer's own free cards; the same with SharedWith: Me for the cards
+// shared with them for USE.
+card, err := cards.ClaimFirst(ctx, vibecards.ClaimFirstInput{
+    Filter: vibecards.Filter{Labels: []string{"uk", "google"}, Owner: []string{vibecards.Me}},
     Limits: &vibecards.Limits{Total: ptr(vibecards.USD(30000))},
-    Usage:  &usage, // recorded with the take
+    Usage:  usage, // claimed exclusively for this account
 })
 switch {
 case errors.Is(err, vibecards.ErrNoCardAvailable):
-    // Nothing matching is free: issue one (cards.Issue — costs a fee) or wait.
+    // Nothing matching is free: issue one (cards.Issue — costs a fee), then
+    // AddUsage{Exclusive: true} it.
 case err != nil:
     return err
 }
@@ -51,19 +62,19 @@ since := time.Now()
 details, err := cards.CardDetails(ctx, card.ID, &usage)
 switch {
 case errors.Is(err, vibecards.ErrCardUnreadable):
-    // The issuer hides its details; the card is quarantined. Return it, take another.
+    // The issuer hides its details; the card is quarantined. Release it, claim another.
 }
 submitPaymentForm(details)
 
 code, err := cards.WaitThreeDS(ctx, card.ID, since, 2*time.Minute) // nil, nil: nothing arrived
 
-// Done with it (the account died, funding replaced):
-_, err = cards.Return(ctx, card.ID, "account died")
+// Done with it (the account died, funding replaced): the card stays its owner's.
+_, err = cards.RemoveUsage(ctx, card.ID, usage.App, usage.ExternalID, "account died")
 ```
 
 Under `WithOnBehalf` the service **is that person** to vibe-cards: it sees and
 may use what the person sees and may use, with the account's scopes on top
-(`pan:redeem`, taking for somebody else), never an admin's reach; `Me` in a
+(`pan:redeem`, naming the operator of a usage), never an admin's reach; `Me` in a
 filter or principal is the person too. A `vck_` key acts for nobody: it sees
 only what was shared with it.
 
@@ -77,8 +88,22 @@ list, err := cards.List(ctx, vibecards.ListInput{Filter: vibecards.Filter{
 }})
 ```
 
-A removed usage (`RemoveUsage`, or `Return`, which drops the holding's usages)
-no longer selects its card. `UsageExternalID` without `UsageApp` is refused.
+A removed usage (`RemoveUsage`) no longer selects its card. `InUse: &true`
+is every card working for something; `&false` the free ones.
+
+## Where a card stands, its note, its labels' colours
+
+`Card.Places` is up to three places the card stands in (accounts of other
+products that pay with it), the worst state first (`PlaceDead`, then
+`PlaceUnknown`, then `PlaceAlive`); `Card.PlacesTotal` counts them all. They
+are known only where the organisation connected a places adapter:
+`CardList.PlacesConnected` false means "nothing tells" — show nothing rather
+than "nowhere". `Filter.HasPlaces` and `Filter.PlaceStates` select by them.
+
+`Card.Note` is the card's one note («BM is not created»), seen by everybody
+who sees the card; `SetNote(ctx, id, text)` writes it, an empty text takes it
+off (`BulkSetNote` over many). `ListLabels` gives each label's `Color` 1…8 —
+the kit's chart-1 … chart-8 — once for a whole page of cards. `UsageExternalID` without `UsageApp` is refused.
 
 ## Why a card is stopped, what replaced it, how old it is
 
@@ -98,10 +123,11 @@ Every refusal is a `*vibecards.Error` carrying the server's
 
 | reason | error | what to do |
 |---|---|---|
-| `held_by_other` | `ErrHeldByOther` | someone else has it — take another |
+| `card_in_use` | `ErrCardInUse` | it works for another thing — claim another |
 | `card_not_active` | `ErrCardNotActive` | paused / quarantined / closed |
-| `not_shared_for_use` | `ErrNotSharedForUse` | the holder may only VIEW it |
-| `card_unreadable` | `ErrCardUnreadable` | quarantined — return, take another |
+| `not_shared_for_use` | `ErrNotSharedForUse` | the person may only VIEW it |
+| `card_unreadable` | `ErrCardUnreadable` | quarantined — release, claim another |
+| `held_by_other` | `ErrHeldByOther` | deprecated `Take` only |
 | `grant_spent` | `ErrGrantSpent` | ticket expired or already redeemed |
 | `in_progress` | `ErrInProgress` | retry with the **same** request id |
 | `issuer_unsupported` | `ErrIssuerUnsupported` | `err.(*Error).MissingCapability()` names it |
@@ -115,7 +141,7 @@ code.
 ```go
 ctx = vibecards.WithToken(ctx, personAccessToken) // the caller's own token
 list, err := cards.List(ctx, vibecards.ListInput{
-    Filter: vibecards.Filter{Holder: []string{vibecards.Me}}, OrderBy: "-spent_today",
+    Filter: vibecards.Filter{Owner: []string{vibecards.Me}}, OrderBy: "-spent_today",
 })
 n, err := cards.RevealNumber(ctx, cardID) // people only, on the record
 ```
@@ -143,12 +169,13 @@ if res.Background() {
 ## What is covered
 
 Card (Issue, Get, List, Update, Pause, Resume, Close, Bulk, GetBulkOperation,
-RevealNumber, ListChanges), Holding (Take, TakeFirst, Return, Transfer,
-AddUsage, RemoveUsage), Share (Share, Unshare, ListShares), Pan (IssueGrant,
+RevealNumber, ListChanges, SetNote, AddUsage, ClaimFirst, RemoveUsage),
+Label (ListLabels), Share (Share, Unshare, ListShares), Pan (IssueGrant,
 Redeem, CardDetails, WaitThreeDS), Spend (Query), Issuing (TopUp — money to a
 person's account at the issuer; raising one card's limit is `Update` with
-`Limits`). Labels, rules and the rest of the issuing settings are the
-console's business and are not wrapped.
+`Limits`), and the deprecated Holding (Take, TakeFirst, Return, Transfer).
+Creating and recolouring labels, rules and the rest of the issuing settings
+are the console's business and are not wrapped.
 
 ## Conformance
 
@@ -166,7 +193,9 @@ cp ../../../finance/vibe-cards/proto/cards/v2/*.proto conformance/proto/cards/v2
 cd conformance/proto && buf generate && cd .. && go test ./...
 ```
 
-The copy is of vibe-cards #145 (person frames; RevealNumber without a reason).
+The copy follows vibe-cards #303 (CardService.AddUsage/RemoveUsage, card_in_use,
+Filter.in_use) and #304 (notes, places, label colours) in the parts the client
+speaks; deposits and treasury are not copied.
 
 ## Releasing
 
@@ -208,7 +237,7 @@ It sends `X-On-Behalf-Org` and `X-On-Behalf-Sub`, and the call runs as that
 person of that org (their Cards role from console). What else the account may
 do is vibe-cards' `ON_BEHALF_SCOPES` for it: none — only `List` and `Spend`
 (CardService.List, SpendService.Query); `on_behalf` — every call, with a
-service's reach (take a card for a person it names, name who runs a usage);
+service's reach (claim a card for a person, name who runs a usage);
 `pan:redeem` — `CardDetails`. Any caller it does not trust is refused. Both org
 and person are required; a call missing either fails before any request. No
 role or email is sent. Resolve a historical subject of another realm through
