@@ -88,6 +88,18 @@ list, err := cards.List(ctx, vibecards.ListInput{Filter: vibecards.Filter{
 A removed usage (`RemoveUsage`) no longer selects its card. `InUse: &true`
 is every card working for something; `&false` the free ones.
 
+## A card's money
+
+`Card.Summary` is the card's money as the server computed it — the same
+numbers the card's panel in Cards shows; show them, never derive a «left» of
+your own. `Kind` says how to tell it: `CardSummaryLimit` — `SpentToday` of
+`DailyLimit` (`DailyLeft` today), `LimitLeft` of `LimitTotal`, `SpentTotal`;
+`CardSummaryTopUp` — `OnCardUSD` on the card, topped up to `TopUpToUSD`.
+Amounts are in the card's currency, a top-up balance and level in USD; a
+limit the card does not have is nil. `AsOf` is when the issuer gave the
+numbers (the balance on a top-up card, the last sync on a limit card). A
+server that sends no summary leaves `Summary` nil.
+
 ## Where a card stands, its note, its labels' colours
 
 `Card.Places` is up to three places the card stands in (accounts of other

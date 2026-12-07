@@ -24,6 +24,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// CardSummaryKind says how a card's money is told.
+type CardSummaryKind int32
+
+const (
+	// Not known (a card being issued).
+	CardSummaryKind_CARD_SUMMARY_KIND_UNSPECIFIED CardSummaryKind = 0
+	// The issuer's limit caps the spend: today of the day's limit, the limit
+	// left, spent in all.
+	CardSummaryKind_CARD_SUMMARY_KIND_LIMIT CardSummaryKind = 1
+	// The card holds its own balance: what is on it, and the level the
+	// platform tops it up to.
+	CardSummaryKind_CARD_SUMMARY_KIND_TOPUP CardSummaryKind = 2
+)
+
+// Enum value maps for CardSummaryKind.
+var (
+	CardSummaryKind_name = map[int32]string{
+		0: "CARD_SUMMARY_KIND_UNSPECIFIED",
+		1: "CARD_SUMMARY_KIND_LIMIT",
+		2: "CARD_SUMMARY_KIND_TOPUP",
+	}
+	CardSummaryKind_value = map[string]int32{
+		"CARD_SUMMARY_KIND_UNSPECIFIED": 0,
+		"CARD_SUMMARY_KIND_LIMIT":       1,
+		"CARD_SUMMARY_KIND_TOPUP":       2,
+	}
+)
+
+func (x CardSummaryKind) Enum() *CardSummaryKind {
+	p := new(CardSummaryKind)
+	*p = x
+	return p
+}
+
+func (x CardSummaryKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CardSummaryKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_cards_v2_card_proto_enumTypes[0].Descriptor()
+}
+
+func (CardSummaryKind) Type() protoreflect.EnumType {
+	return &file_cards_v2_card_proto_enumTypes[0]
+}
+
+func (x CardSummaryKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CardSummaryKind.Descriptor instead.
+func (CardSummaryKind) EnumDescriptor() ([]byte, []int) {
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{0}
+}
+
 // CardStatusReason says WHY a card is not simply ACTIVE — who stopped it and
 // who can start it again. Every issuer's own word is folded into these.
 type CardStatusReason int32
@@ -87,11 +142,11 @@ func (x CardStatusReason) String() string {
 }
 
 func (CardStatusReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_cards_v2_card_proto_enumTypes[0].Descriptor()
+	return file_cards_v2_card_proto_enumTypes[1].Descriptor()
 }
 
 func (CardStatusReason) Type() protoreflect.EnumType {
-	return &file_cards_v2_card_proto_enumTypes[0]
+	return &file_cards_v2_card_proto_enumTypes[1]
 }
 
 func (x CardStatusReason) Number() protoreflect.EnumNumber {
@@ -100,7 +155,7 @@ func (x CardStatusReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CardStatusReason.Descriptor instead.
 func (CardStatusReason) EnumDescriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{0}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{1}
 }
 
 // BulkAction is what Bulk does to each selected card.
@@ -161,11 +216,11 @@ func (x BulkAction) String() string {
 }
 
 func (BulkAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_cards_v2_card_proto_enumTypes[1].Descriptor()
+	return file_cards_v2_card_proto_enumTypes[2].Descriptor()
 }
 
 func (BulkAction) Type() protoreflect.EnumType {
-	return &file_cards_v2_card_proto_enumTypes[1]
+	return &file_cards_v2_card_proto_enumTypes[2]
 }
 
 func (x BulkAction) Number() protoreflect.EnumNumber {
@@ -174,7 +229,7 @@ func (x BulkAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BulkAction.Descriptor instead.
 func (BulkAction) EnumDescriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{1}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{2}
 }
 
 // BulkOperationState is where a background Bulk stands.
@@ -219,11 +274,11 @@ func (x BulkOperationState) String() string {
 }
 
 func (BulkOperationState) Descriptor() protoreflect.EnumDescriptor {
-	return file_cards_v2_card_proto_enumTypes[2].Descriptor()
+	return file_cards_v2_card_proto_enumTypes[3].Descriptor()
 }
 
 func (BulkOperationState) Type() protoreflect.EnumType {
-	return &file_cards_v2_card_proto_enumTypes[2]
+	return &file_cards_v2_card_proto_enumTypes[3]
 }
 
 func (x BulkOperationState) Number() protoreflect.EnumNumber {
@@ -232,7 +287,7 @@ func (x BulkOperationState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BulkOperationState.Descriptor instead.
 func (BulkOperationState) EnumDescriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{2}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{3}
 }
 
 // What the person asks for.
@@ -272,11 +327,11 @@ func (x RequestCardRequest_Kind) String() string {
 }
 
 func (RequestCardRequest_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_cards_v2_card_proto_enumTypes[3].Descriptor()
+	return file_cards_v2_card_proto_enumTypes[4].Descriptor()
 }
 
 func (RequestCardRequest_Kind) Type() protoreflect.EnumType {
-	return &file_cards_v2_card_proto_enumTypes[3]
+	return &file_cards_v2_card_proto_enumTypes[4]
 }
 
 func (x RequestCardRequest_Kind) Number() protoreflect.EnumNumber {
@@ -285,7 +340,7 @@ func (x RequestCardRequest_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RequestCardRequest_Kind.Descriptor instead.
 func (RequestCardRequest_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{36, 0}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{37, 0}
 }
 
 // Card is a card as everyone sees it, whichever issuer made it. It never
@@ -378,7 +433,11 @@ type Card struct {
 	Places []*CardPlace `protobuf:"bytes,34,rep,name=places,proto3" json:"places,omitempty"`
 	// How many places the card stands in, all of them (places holds at most
 	// three).
-	PlacesTotal   int32 `protobuf:"varint,35,opt,name=places_total,json=placesTotal,proto3" json:"places_total,omitempty"`
+	PlacesTotal int32 `protobuf:"varint,35,opt,name=places_total,json=placesTotal,proto3" json:"places_total,omitempty"`
+	// The card's money as every screen tells it — the card's panel here and
+	// the Assistant in a browser profile alike. Computed by the server, once;
+	// a client shows it and never derives its own «left».
+	Summary       *CardSummary `protobuf:"bytes,36,opt,name=summary,proto3" json:"summary,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -644,6 +703,145 @@ func (x *Card) GetPlacesTotal() int32 {
 	return 0
 }
 
+func (x *Card) GetSummary() *CardSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+// CardSummary is a card's money, computed once on the server. Spend and limit
+// amounts are in the card's currency; a top-up card's balance and level are
+// in USD.
+type CardSummary struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  CardSummaryKind        `protobuf:"varint,1,opt,name=kind,proto3,enum=cards.v2.CardSummaryKind" json:"kind,omitempty"`
+	// completed + pending − refunded since local midnight in the
+	// organisation's report time zone (Card.spent_today).
+	SpentToday *Money `protobuf:"bytes,2,opt,name=spent_today,json=spentToday,proto3" json:"spent_today,omitempty"`
+	// The tightest daily_limit rule reaching the card; unset when none does.
+	DailyLimit *Money `protobuf:"bytes,3,opt,name=daily_limit,json=dailyLimit,proto3,oneof" json:"daily_limit,omitempty"`
+	// What the day's limit leaves today, never below zero; unset without a
+	// daily limit.
+	DailyLeft *Money `protobuf:"bytes,4,opt,name=daily_left,json=dailyLeft,proto3,oneof" json:"daily_left,omitempty"`
+	// The issuer's limit for the card; unset when it has none.
+	LimitTotal *Money `protobuf:"bytes,5,opt,name=limit_total,json=limitTotal,proto3,oneof" json:"limit_total,omitempty"`
+	// What the issuer's limit leaves after everything spent, never below
+	// zero; unset without a limit.
+	LimitLeft *Money `protobuf:"bytes,6,opt,name=limit_left,json=limitLeft,proto3,oneof" json:"limit_left,omitempty"`
+	// Everything the card has spent (Card.spent_total).
+	SpentTotal *Money `protobuf:"bytes,7,opt,name=spent_total,json=spentTotal,proto3" json:"spent_total,omitempty"`
+	// TOP-UP only: what is on the card, as the issuer last said.
+	OnCardUsd *Money `protobuf:"bytes,8,opt,name=on_card_usd,json=onCardUsd,proto3,oneof" json:"on_card_usd,omitempty"`
+	// TOP-UP only: the level the platform tops the card up to.
+	TopupToUsd *Money `protobuf:"bytes,9,opt,name=topup_to_usd,json=topupToUsd,proto3,oneof" json:"topup_to_usd,omitempty"`
+	// When the issuer gave the numbers this leans on: the balance on a top-up
+	// card, the last sync on a limit card. Unset: never read.
+	AsOf          *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=as_of,json=asOf,proto3,oneof" json:"as_of,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CardSummary) Reset() {
+	*x = CardSummary{}
+	mi := &file_cards_v2_card_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CardSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CardSummary) ProtoMessage() {}
+
+func (x *CardSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_cards_v2_card_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CardSummary.ProtoReflect.Descriptor instead.
+func (*CardSummary) Descriptor() ([]byte, []int) {
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *CardSummary) GetKind() CardSummaryKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CardSummaryKind_CARD_SUMMARY_KIND_UNSPECIFIED
+}
+
+func (x *CardSummary) GetSpentToday() *Money {
+	if x != nil {
+		return x.SpentToday
+	}
+	return nil
+}
+
+func (x *CardSummary) GetDailyLimit() *Money {
+	if x != nil {
+		return x.DailyLimit
+	}
+	return nil
+}
+
+func (x *CardSummary) GetDailyLeft() *Money {
+	if x != nil {
+		return x.DailyLeft
+	}
+	return nil
+}
+
+func (x *CardSummary) GetLimitTotal() *Money {
+	if x != nil {
+		return x.LimitTotal
+	}
+	return nil
+}
+
+func (x *CardSummary) GetLimitLeft() *Money {
+	if x != nil {
+		return x.LimitLeft
+	}
+	return nil
+}
+
+func (x *CardSummary) GetSpentTotal() *Money {
+	if x != nil {
+		return x.SpentTotal
+	}
+	return nil
+}
+
+func (x *CardSummary) GetOnCardUsd() *Money {
+	if x != nil {
+		return x.OnCardUsd
+	}
+	return nil
+}
+
+func (x *CardSummary) GetTopupToUsd() *Money {
+	if x != nil {
+		return x.TopupToUsd
+	}
+	return nil
+}
+
+func (x *CardSummary) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
+	}
+	return nil
+}
+
 // CardNote is the one note of a card, seen by everybody who sees the card.
 type CardNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -659,7 +857,7 @@ type CardNote struct {
 
 func (x *CardNote) Reset() {
 	*x = CardNote{}
-	mi := &file_cards_v2_card_proto_msgTypes[1]
+	mi := &file_cards_v2_card_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -671,7 +869,7 @@ func (x *CardNote) String() string {
 func (*CardNote) ProtoMessage() {}
 
 func (x *CardNote) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[1]
+	mi := &file_cards_v2_card_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -684,7 +882,7 @@ func (x *CardNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardNote.ProtoReflect.Descriptor instead.
 func (*CardNote) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{1}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CardNote) GetText() string {
@@ -741,7 +939,7 @@ type CardPlace struct {
 
 func (x *CardPlace) Reset() {
 	*x = CardPlace{}
-	mi := &file_cards_v2_card_proto_msgTypes[2]
+	mi := &file_cards_v2_card_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +951,7 @@ func (x *CardPlace) String() string {
 func (*CardPlace) ProtoMessage() {}
 
 func (x *CardPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[2]
+	mi := &file_cards_v2_card_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +964,7 @@ func (x *CardPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardPlace.ProtoReflect.Descriptor instead.
 func (*CardPlace) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{2}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CardPlace) GetName() string {
@@ -842,7 +1040,7 @@ type CardLink struct {
 
 func (x *CardLink) Reset() {
 	*x = CardLink{}
-	mi := &file_cards_v2_card_proto_msgTypes[3]
+	mi := &file_cards_v2_card_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -854,7 +1052,7 @@ func (x *CardLink) String() string {
 func (*CardLink) ProtoMessage() {}
 
 func (x *CardLink) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[3]
+	mi := &file_cards_v2_card_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -867,7 +1065,7 @@ func (x *CardLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardLink.ProtoReflect.Descriptor instead.
 func (*CardLink) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{3}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CardLink) GetCardId() string {
@@ -905,7 +1103,7 @@ type Limits struct {
 
 func (x *Limits) Reset() {
 	*x = Limits{}
-	mi := &file_cards_v2_card_proto_msgTypes[4]
+	mi := &file_cards_v2_card_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1115,7 @@ func (x *Limits) String() string {
 func (*Limits) ProtoMessage() {}
 
 func (x *Limits) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[4]
+	mi := &file_cards_v2_card_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1128,7 @@ func (x *Limits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Limits.ProtoReflect.Descriptor instead.
 func (*Limits) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{4}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Limits) GetTotal() *Money {
@@ -976,7 +1174,7 @@ type Usage struct {
 
 func (x *Usage) Reset() {
 	*x = Usage{}
-	mi := &file_cards_v2_card_proto_msgTypes[5]
+	mi := &file_cards_v2_card_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +1186,7 @@ func (x *Usage) String() string {
 func (*Usage) ProtoMessage() {}
 
 func (x *Usage) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[5]
+	mi := &file_cards_v2_card_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +1199,7 @@ func (x *Usage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Usage.ProtoReflect.Descriptor instead.
 func (*Usage) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{5}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Usage) GetApp() string {
@@ -1087,7 +1285,7 @@ type IssueRequest struct {
 
 func (x *IssueRequest) Reset() {
 	*x = IssueRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[6]
+	mi := &file_cards_v2_card_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1099,7 +1297,7 @@ func (x *IssueRequest) String() string {
 func (*IssueRequest) ProtoMessage() {}
 
 func (x *IssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[6]
+	mi := &file_cards_v2_card_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1112,7 +1310,7 @@ func (x *IssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueRequest.ProtoReflect.Descriptor instead.
 func (*IssueRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{6}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *IssueRequest) GetRequestId() string {
@@ -1211,7 +1409,7 @@ type OwnerFrame struct {
 
 func (x *OwnerFrame) Reset() {
 	*x = OwnerFrame{}
-	mi := &file_cards_v2_card_proto_msgTypes[7]
+	mi := &file_cards_v2_card_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1421,7 @@ func (x *OwnerFrame) String() string {
 func (*OwnerFrame) ProtoMessage() {}
 
 func (x *OwnerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[7]
+	mi := &file_cards_v2_card_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1434,7 @@ func (x *OwnerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerFrame.ProtoReflect.Descriptor instead.
 func (*OwnerFrame) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{7}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OwnerFrame) GetDaily() *Money {
@@ -1257,7 +1455,7 @@ type IssueResponse struct {
 
 func (x *IssueResponse) Reset() {
 	*x = IssueResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[8]
+	mi := &file_cards_v2_card_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1467,7 @@ func (x *IssueResponse) String() string {
 func (*IssueResponse) ProtoMessage() {}
 
 func (x *IssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[8]
+	mi := &file_cards_v2_card_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1480,7 @@ func (x *IssueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueResponse.ProtoReflect.Descriptor instead.
 func (*IssueResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{8}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *IssueResponse) GetCards() []*Card {
@@ -1303,7 +1501,7 @@ type GetRequest struct {
 
 func (x *GetRequest) Reset() {
 	*x = GetRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[9]
+	mi := &file_cards_v2_card_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1315,7 +1513,7 @@ func (x *GetRequest) String() string {
 func (*GetRequest) ProtoMessage() {}
 
 func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[9]
+	mi := &file_cards_v2_card_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1328,7 +1526,7 @@ func (x *GetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
 func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{9}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetRequest) GetId() string {
@@ -1349,7 +1547,7 @@ type GetResponse struct {
 
 func (x *GetResponse) Reset() {
 	*x = GetResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[10]
+	mi := &file_cards_v2_card_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1361,7 +1559,7 @@ func (x *GetResponse) String() string {
 func (*GetResponse) ProtoMessage() {}
 
 func (x *GetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[10]
+	mi := &file_cards_v2_card_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1374,7 +1572,7 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
 func (*GetResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{10}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetResponse) GetCard() *Card {
@@ -1400,7 +1598,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[11]
+	mi := &file_cards_v2_card_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1412,7 +1610,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[11]
+	mi := &file_cards_v2_card_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1425,7 +1623,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{11}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListRequest) GetFilter() *Filter {
@@ -1466,7 +1664,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[12]
+	mi := &file_cards_v2_card_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1478,7 +1676,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[12]
+	mi := &file_cards_v2_card_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1491,7 +1689,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{12}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListResponse) GetCards() []*Card {
@@ -1536,7 +1734,7 @@ type UpdateRequest struct {
 
 func (x *UpdateRequest) Reset() {
 	*x = UpdateRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[13]
+	mi := &file_cards_v2_card_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1548,7 +1746,7 @@ func (x *UpdateRequest) String() string {
 func (*UpdateRequest) ProtoMessage() {}
 
 func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[13]
+	mi := &file_cards_v2_card_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1561,7 +1759,7 @@ func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{13}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateRequest) GetId() string {
@@ -1617,7 +1815,7 @@ type UpdateResponse struct {
 
 func (x *UpdateResponse) Reset() {
 	*x = UpdateResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[14]
+	mi := &file_cards_v2_card_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1629,7 +1827,7 @@ func (x *UpdateResponse) String() string {
 func (*UpdateResponse) ProtoMessage() {}
 
 func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[14]
+	mi := &file_cards_v2_card_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1642,7 +1840,7 @@ func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{14}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateResponse) GetCard() *Card {
@@ -1665,7 +1863,7 @@ type PauseRequest struct {
 
 func (x *PauseRequest) Reset() {
 	*x = PauseRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[15]
+	mi := &file_cards_v2_card_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +1875,7 @@ func (x *PauseRequest) String() string {
 func (*PauseRequest) ProtoMessage() {}
 
 func (x *PauseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[15]
+	mi := &file_cards_v2_card_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +1888,7 @@ func (x *PauseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseRequest.ProtoReflect.Descriptor instead.
 func (*PauseRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{15}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PauseRequest) GetId() string {
@@ -1718,7 +1916,7 @@ type PauseResponse struct {
 
 func (x *PauseResponse) Reset() {
 	*x = PauseResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[16]
+	mi := &file_cards_v2_card_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1928,7 @@ func (x *PauseResponse) String() string {
 func (*PauseResponse) ProtoMessage() {}
 
 func (x *PauseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[16]
+	mi := &file_cards_v2_card_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1941,7 @@ func (x *PauseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseResponse.ProtoReflect.Descriptor instead.
 func (*PauseResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{16}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PauseResponse) GetCard() *Card {
@@ -1764,7 +1962,7 @@ type ResumeRequest struct {
 
 func (x *ResumeRequest) Reset() {
 	*x = ResumeRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[17]
+	mi := &file_cards_v2_card_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1776,7 +1974,7 @@ func (x *ResumeRequest) String() string {
 func (*ResumeRequest) ProtoMessage() {}
 
 func (x *ResumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[17]
+	mi := &file_cards_v2_card_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1789,7 +1987,7 @@ func (x *ResumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeRequest.ProtoReflect.Descriptor instead.
 func (*ResumeRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{17}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ResumeRequest) GetId() string {
@@ -1810,7 +2008,7 @@ type ResumeResponse struct {
 
 func (x *ResumeResponse) Reset() {
 	*x = ResumeResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[18]
+	mi := &file_cards_v2_card_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1822,7 +2020,7 @@ func (x *ResumeResponse) String() string {
 func (*ResumeResponse) ProtoMessage() {}
 
 func (x *ResumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[18]
+	mi := &file_cards_v2_card_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1835,7 +2033,7 @@ func (x *ResumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeResponse.ProtoReflect.Descriptor instead.
 func (*ResumeResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{18}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResumeResponse) GetCard() *Card {
@@ -1858,7 +2056,7 @@ type CloseRequest struct {
 
 func (x *CloseRequest) Reset() {
 	*x = CloseRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[19]
+	mi := &file_cards_v2_card_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2068,7 @@ func (x *CloseRequest) String() string {
 func (*CloseRequest) ProtoMessage() {}
 
 func (x *CloseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[19]
+	mi := &file_cards_v2_card_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +2081,7 @@ func (x *CloseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseRequest.ProtoReflect.Descriptor instead.
 func (*CloseRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{19}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CloseRequest) GetId() string {
@@ -1911,7 +2109,7 @@ type CloseResponse struct {
 
 func (x *CloseResponse) Reset() {
 	*x = CloseResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[20]
+	mi := &file_cards_v2_card_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1923,7 +2121,7 @@ func (x *CloseResponse) String() string {
 func (*CloseResponse) ProtoMessage() {}
 
 func (x *CloseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[20]
+	mi := &file_cards_v2_card_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1936,7 +2134,7 @@ func (x *CloseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseResponse.ProtoReflect.Descriptor instead.
 func (*CloseResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{20}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CloseResponse) GetCard() *Card {
@@ -1968,7 +2166,7 @@ type BulkRequest struct {
 
 func (x *BulkRequest) Reset() {
 	*x = BulkRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[21]
+	mi := &file_cards_v2_card_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1980,7 +2178,7 @@ func (x *BulkRequest) String() string {
 func (*BulkRequest) ProtoMessage() {}
 
 func (x *BulkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[21]
+	mi := &file_cards_v2_card_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1993,7 +2191,7 @@ func (x *BulkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkRequest.ProtoReflect.Descriptor instead.
 func (*BulkRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{21}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BulkRequest) GetFilter() *Filter {
@@ -2059,7 +2257,7 @@ type BulkResponse struct {
 
 func (x *BulkResponse) Reset() {
 	*x = BulkResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[22]
+	mi := &file_cards_v2_card_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2071,7 +2269,7 @@ func (x *BulkResponse) String() string {
 func (*BulkResponse) ProtoMessage() {}
 
 func (x *BulkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[22]
+	mi := &file_cards_v2_card_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2084,7 +2282,7 @@ func (x *BulkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkResponse.ProtoReflect.Descriptor instead.
 func (*BulkResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{22}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *BulkResponse) GetSucceeded() int32 {
@@ -2133,7 +2331,7 @@ type GetBulkOperationRequest struct {
 
 func (x *GetBulkOperationRequest) Reset() {
 	*x = GetBulkOperationRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[23]
+	mi := &file_cards_v2_card_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2145,7 +2343,7 @@ func (x *GetBulkOperationRequest) String() string {
 func (*GetBulkOperationRequest) ProtoMessage() {}
 
 func (x *GetBulkOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[23]
+	mi := &file_cards_v2_card_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2158,7 +2356,7 @@ func (x *GetBulkOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBulkOperationRequest.ProtoReflect.Descriptor instead.
 func (*GetBulkOperationRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{23}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetBulkOperationRequest) GetOperationId() string {
@@ -2179,7 +2377,7 @@ type GetBulkOperationResponse struct {
 
 func (x *GetBulkOperationResponse) Reset() {
 	*x = GetBulkOperationResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[24]
+	mi := &file_cards_v2_card_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2191,7 +2389,7 @@ func (x *GetBulkOperationResponse) String() string {
 func (*GetBulkOperationResponse) ProtoMessage() {}
 
 func (x *GetBulkOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[24]
+	mi := &file_cards_v2_card_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2204,7 +2402,7 @@ func (x *GetBulkOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBulkOperationResponse.ProtoReflect.Descriptor instead.
 func (*GetBulkOperationResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{24}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetBulkOperationResponse) GetOperation() *BulkOperation {
@@ -2245,7 +2443,7 @@ type BulkOperation struct {
 
 func (x *BulkOperation) Reset() {
 	*x = BulkOperation{}
-	mi := &file_cards_v2_card_proto_msgTypes[25]
+	mi := &file_cards_v2_card_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2257,7 +2455,7 @@ func (x *BulkOperation) String() string {
 func (*BulkOperation) ProtoMessage() {}
 
 func (x *BulkOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[25]
+	mi := &file_cards_v2_card_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2270,7 +2468,7 @@ func (x *BulkOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkOperation.ProtoReflect.Descriptor instead.
 func (*BulkOperation) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{25}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *BulkOperation) GetId() string {
@@ -2365,7 +2563,7 @@ type BulkFailure struct {
 
 func (x *BulkFailure) Reset() {
 	*x = BulkFailure{}
-	mi := &file_cards_v2_card_proto_msgTypes[26]
+	mi := &file_cards_v2_card_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2377,7 +2575,7 @@ func (x *BulkFailure) String() string {
 func (*BulkFailure) ProtoMessage() {}
 
 func (x *BulkFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[26]
+	mi := &file_cards_v2_card_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2390,7 +2588,7 @@ func (x *BulkFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkFailure.ProtoReflect.Descriptor instead.
 func (*BulkFailure) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{26}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *BulkFailure) GetCardId() string {
@@ -2425,7 +2623,7 @@ type RevealNumberRequest struct {
 
 func (x *RevealNumberRequest) Reset() {
 	*x = RevealNumberRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[27]
+	mi := &file_cards_v2_card_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2437,7 +2635,7 @@ func (x *RevealNumberRequest) String() string {
 func (*RevealNumberRequest) ProtoMessage() {}
 
 func (x *RevealNumberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[27]
+	mi := &file_cards_v2_card_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2450,7 +2648,7 @@ func (x *RevealNumberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealNumberRequest.ProtoReflect.Descriptor instead.
 func (*RevealNumberRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{27}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RevealNumberRequest) GetCardId() string {
@@ -2487,7 +2685,7 @@ type RevealNumberResponse struct {
 
 func (x *RevealNumberResponse) Reset() {
 	*x = RevealNumberResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[28]
+	mi := &file_cards_v2_card_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2499,7 +2697,7 @@ func (x *RevealNumberResponse) String() string {
 func (*RevealNumberResponse) ProtoMessage() {}
 
 func (x *RevealNumberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[28]
+	mi := &file_cards_v2_card_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2512,7 +2710,7 @@ func (x *RevealNumberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealNumberResponse.ProtoReflect.Descriptor instead.
 func (*RevealNumberResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{28}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RevealNumberResponse) GetNumber() string {
@@ -2586,7 +2784,7 @@ type HolderData struct {
 
 func (x *HolderData) Reset() {
 	*x = HolderData{}
-	mi := &file_cards_v2_card_proto_msgTypes[29]
+	mi := &file_cards_v2_card_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2598,7 +2796,7 @@ func (x *HolderData) String() string {
 func (*HolderData) ProtoMessage() {}
 
 func (x *HolderData) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[29]
+	mi := &file_cards_v2_card_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2611,7 +2809,7 @@ func (x *HolderData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HolderData.ProtoReflect.Descriptor instead.
 func (*HolderData) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{29}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *HolderData) GetName() string {
@@ -2669,7 +2867,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[30]
+	mi := &file_cards_v2_card_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +2879,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[30]
+	mi := &file_cards_v2_card_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +2892,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{30}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListChangesRequest) GetFilter() *Filter {
@@ -2724,7 +2922,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[31]
+	mi := &file_cards_v2_card_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2736,7 +2934,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[31]
+	mi := &file_cards_v2_card_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2749,7 +2947,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{31}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListChangesResponse) GetChanges() []*CardChange {
@@ -2795,7 +2993,7 @@ type CardChange struct {
 
 func (x *CardChange) Reset() {
 	*x = CardChange{}
-	mi := &file_cards_v2_card_proto_msgTypes[32]
+	mi := &file_cards_v2_card_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2807,7 +3005,7 @@ func (x *CardChange) String() string {
 func (*CardChange) ProtoMessage() {}
 
 func (x *CardChange) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[32]
+	mi := &file_cards_v2_card_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2820,7 +3018,7 @@ func (x *CardChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardChange.ProtoReflect.Descriptor instead.
 func (*CardChange) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{32}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CardChange) GetId() string {
@@ -2881,7 +3079,7 @@ type ListLiveThreeDSRequest struct {
 
 func (x *ListLiveThreeDSRequest) Reset() {
 	*x = ListLiveThreeDSRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[33]
+	mi := &file_cards_v2_card_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2893,7 +3091,7 @@ func (x *ListLiveThreeDSRequest) String() string {
 func (*ListLiveThreeDSRequest) ProtoMessage() {}
 
 func (x *ListLiveThreeDSRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[33]
+	mi := &file_cards_v2_card_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2906,7 +3104,7 @@ func (x *ListLiveThreeDSRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLiveThreeDSRequest.ProtoReflect.Descriptor instead.
 func (*ListLiveThreeDSRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{33}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{34}
 }
 
 // ListLiveThreeDSResponse is the codes still alive.
@@ -2920,7 +3118,7 @@ type ListLiveThreeDSResponse struct {
 
 func (x *ListLiveThreeDSResponse) Reset() {
 	*x = ListLiveThreeDSResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[34]
+	mi := &file_cards_v2_card_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3130,7 @@ func (x *ListLiveThreeDSResponse) String() string {
 func (*ListLiveThreeDSResponse) ProtoMessage() {}
 
 func (x *ListLiveThreeDSResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[34]
+	mi := &file_cards_v2_card_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3143,7 @@ func (x *ListLiveThreeDSResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLiveThreeDSResponse.ProtoReflect.Descriptor instead.
 func (*ListLiveThreeDSResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{34}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListLiveThreeDSResponse) GetCodes() []*LiveThreeDSCode {
@@ -2983,7 +3181,7 @@ type LiveThreeDSCode struct {
 
 func (x *LiveThreeDSCode) Reset() {
 	*x = LiveThreeDSCode{}
-	mi := &file_cards_v2_card_proto_msgTypes[35]
+	mi := &file_cards_v2_card_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2995,7 +3193,7 @@ func (x *LiveThreeDSCode) String() string {
 func (*LiveThreeDSCode) ProtoMessage() {}
 
 func (x *LiveThreeDSCode) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[35]
+	mi := &file_cards_v2_card_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3008,7 +3206,7 @@ func (x *LiveThreeDSCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiveThreeDSCode.ProtoReflect.Descriptor instead.
 func (*LiveThreeDSCode) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{35}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *LiveThreeDSCode) GetCardId() string {
@@ -3091,7 +3289,7 @@ type RequestCardRequest struct {
 
 func (x *RequestCardRequest) Reset() {
 	*x = RequestCardRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[36]
+	mi := &file_cards_v2_card_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3103,7 +3301,7 @@ func (x *RequestCardRequest) String() string {
 func (*RequestCardRequest) ProtoMessage() {}
 
 func (x *RequestCardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[36]
+	mi := &file_cards_v2_card_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3116,7 +3314,7 @@ func (x *RequestCardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestCardRequest.ProtoReflect.Descriptor instead.
 func (*RequestCardRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{36}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RequestCardRequest) GetPurpose() string {
@@ -3152,7 +3350,7 @@ type RequestCardResponse struct {
 
 func (x *RequestCardResponse) Reset() {
 	*x = RequestCardResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[37]
+	mi := &file_cards_v2_card_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3164,7 +3362,7 @@ func (x *RequestCardResponse) String() string {
 func (*RequestCardResponse) ProtoMessage() {}
 
 func (x *RequestCardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[37]
+	mi := &file_cards_v2_card_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3177,7 +3375,7 @@ func (x *RequestCardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestCardResponse.ProtoReflect.Descriptor instead.
 func (*RequestCardResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{37}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RequestCardResponse) GetSent() bool {
@@ -3206,7 +3404,7 @@ type ListFundingMovesRequest struct {
 
 func (x *ListFundingMovesRequest) Reset() {
 	*x = ListFundingMovesRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[38]
+	mi := &file_cards_v2_card_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3218,7 +3416,7 @@ func (x *ListFundingMovesRequest) String() string {
 func (*ListFundingMovesRequest) ProtoMessage() {}
 
 func (x *ListFundingMovesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[38]
+	mi := &file_cards_v2_card_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3231,7 +3429,7 @@ func (x *ListFundingMovesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFundingMovesRequest.ProtoReflect.Descriptor instead.
 func (*ListFundingMovesRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{38}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListFundingMovesRequest) GetPersonSubs() []string {
@@ -3284,7 +3482,7 @@ type ListFundingMovesResponse struct {
 
 func (x *ListFundingMovesResponse) Reset() {
 	*x = ListFundingMovesResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[39]
+	mi := &file_cards_v2_card_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3296,7 +3494,7 @@ func (x *ListFundingMovesResponse) String() string {
 func (*ListFundingMovesResponse) ProtoMessage() {}
 
 func (x *ListFundingMovesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[39]
+	mi := &file_cards_v2_card_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3309,7 +3507,7 @@ func (x *ListFundingMovesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFundingMovesResponse.ProtoReflect.Descriptor instead.
 func (*ListFundingMovesResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{39}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListFundingMovesResponse) GetMoves() []*CardFundingMove {
@@ -3374,7 +3572,7 @@ type CardFundingMove struct {
 
 func (x *CardFundingMove) Reset() {
 	*x = CardFundingMove{}
-	mi := &file_cards_v2_card_proto_msgTypes[40]
+	mi := &file_cards_v2_card_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3386,7 +3584,7 @@ func (x *CardFundingMove) String() string {
 func (*CardFundingMove) ProtoMessage() {}
 
 func (x *CardFundingMove) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[40]
+	mi := &file_cards_v2_card_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3399,7 +3597,7 @@ func (x *CardFundingMove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardFundingMove.ProtoReflect.Descriptor instead.
 func (*CardFundingMove) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{40}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CardFundingMove) GetId() string {
@@ -3529,7 +3727,7 @@ type FundingMovesTotals struct {
 
 func (x *FundingMovesTotals) Reset() {
 	*x = FundingMovesTotals{}
-	mi := &file_cards_v2_card_proto_msgTypes[41]
+	mi := &file_cards_v2_card_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3541,7 +3739,7 @@ func (x *FundingMovesTotals) String() string {
 func (*FundingMovesTotals) ProtoMessage() {}
 
 func (x *FundingMovesTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[41]
+	mi := &file_cards_v2_card_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3554,7 +3752,7 @@ func (x *FundingMovesTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FundingMovesTotals.ProtoReflect.Descriptor instead.
 func (*FundingMovesTotals) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{41}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *FundingMovesTotals) GetFundedMinor() int64 {
@@ -3612,7 +3810,7 @@ type SetNoteRequest struct {
 
 func (x *SetNoteRequest) Reset() {
 	*x = SetNoteRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[42]
+	mi := &file_cards_v2_card_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3624,7 +3822,7 @@ func (x *SetNoteRequest) String() string {
 func (*SetNoteRequest) ProtoMessage() {}
 
 func (x *SetNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[42]
+	mi := &file_cards_v2_card_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3637,7 +3835,7 @@ func (x *SetNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNoteRequest.ProtoReflect.Descriptor instead.
 func (*SetNoteRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{42}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SetNoteRequest) GetCardId() string {
@@ -3665,7 +3863,7 @@ type SetNoteResponse struct {
 
 func (x *SetNoteResponse) Reset() {
 	*x = SetNoteResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[43]
+	mi := &file_cards_v2_card_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3677,7 +3875,7 @@ func (x *SetNoteResponse) String() string {
 func (*SetNoteResponse) ProtoMessage() {}
 
 func (x *SetNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[43]
+	mi := &file_cards_v2_card_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3690,7 +3888,7 @@ func (x *SetNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNoteResponse.ProtoReflect.Descriptor instead.
 func (*SetNoteResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{43}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SetNoteResponse) GetNote() *CardNote {
@@ -3725,7 +3923,7 @@ type CardServiceAddUsageRequest struct {
 
 func (x *CardServiceAddUsageRequest) Reset() {
 	*x = CardServiceAddUsageRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[44]
+	mi := &file_cards_v2_card_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3737,7 +3935,7 @@ func (x *CardServiceAddUsageRequest) String() string {
 func (*CardServiceAddUsageRequest) ProtoMessage() {}
 
 func (x *CardServiceAddUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[44]
+	mi := &file_cards_v2_card_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3750,7 +3948,7 @@ func (x *CardServiceAddUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardServiceAddUsageRequest.ProtoReflect.Descriptor instead.
 func (*CardServiceAddUsageRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{44}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CardServiceAddUsageRequest) GetCardId() string {
@@ -3792,7 +3990,7 @@ type CardServiceAddUsageResponse struct {
 
 func (x *CardServiceAddUsageResponse) Reset() {
 	*x = CardServiceAddUsageResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[45]
+	mi := &file_cards_v2_card_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3804,7 +4002,7 @@ func (x *CardServiceAddUsageResponse) String() string {
 func (*CardServiceAddUsageResponse) ProtoMessage() {}
 
 func (x *CardServiceAddUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[45]
+	mi := &file_cards_v2_card_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3817,7 +4015,7 @@ func (x *CardServiceAddUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardServiceAddUsageResponse.ProtoReflect.Descriptor instead.
 func (*CardServiceAddUsageResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{45}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CardServiceAddUsageResponse) GetCard() *Card {
@@ -3845,7 +4043,7 @@ type CardServiceRemoveUsageRequest struct {
 
 func (x *CardServiceRemoveUsageRequest) Reset() {
 	*x = CardServiceRemoveUsageRequest{}
-	mi := &file_cards_v2_card_proto_msgTypes[46]
+	mi := &file_cards_v2_card_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3857,7 +4055,7 @@ func (x *CardServiceRemoveUsageRequest) String() string {
 func (*CardServiceRemoveUsageRequest) ProtoMessage() {}
 
 func (x *CardServiceRemoveUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[46]
+	mi := &file_cards_v2_card_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3870,7 +4068,7 @@ func (x *CardServiceRemoveUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardServiceRemoveUsageRequest.ProtoReflect.Descriptor instead.
 func (*CardServiceRemoveUsageRequest) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{46}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CardServiceRemoveUsageRequest) GetCardId() string {
@@ -3912,7 +4110,7 @@ type CardServiceRemoveUsageResponse struct {
 
 func (x *CardServiceRemoveUsageResponse) Reset() {
 	*x = CardServiceRemoveUsageResponse{}
-	mi := &file_cards_v2_card_proto_msgTypes[47]
+	mi := &file_cards_v2_card_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3924,7 +4122,7 @@ func (x *CardServiceRemoveUsageResponse) String() string {
 func (*CardServiceRemoveUsageResponse) ProtoMessage() {}
 
 func (x *CardServiceRemoveUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cards_v2_card_proto_msgTypes[47]
+	mi := &file_cards_v2_card_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3937,7 +4135,7 @@ func (x *CardServiceRemoveUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CardServiceRemoveUsageResponse.ProtoReflect.Descriptor instead.
 func (*CardServiceRemoveUsageResponse) Descriptor() ([]byte, []int) {
-	return file_cards_v2_card_proto_rawDescGZIP(), []int{47}
+	return file_cards_v2_card_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CardServiceRemoveUsageResponse) GetCard() *Card {
@@ -3951,7 +4149,7 @@ var File_cards_v2_card_proto protoreflect.FileDescriptor
 
 const file_cards_v2_card_proto_rawDesc = "" +
 	"\n" +
-	"\x13cards/v2/card.proto\x12\bcards.v2\x1a\x1bbuf/validate/validate.proto\x1a\x15cards/v2/common.proto\x1a\x14cards/v2/topup.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15vibe/api/v1/api.proto\"\x82\r\n" +
+	"\x13cards/v2/card.proto\x12\bcards.v2\x1a\x1bbuf/validate/validate.proto\x1a\x15cards/v2/common.proto\x1a\x14cards/v2/topup.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15vibe/api/v1/api.proto\"\xb3\r\n" +
 	"\x04Card\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06org_id\x18\x02 \x01(\tR\x05orgId\x12\x14\n" +
@@ -3995,7 +4193,8 @@ const file_cards_v2_card_proto_rawDesc = "" +
 	"\x13topup_refused_since\x18  \x01(\v2\x1a.google.protobuf.TimestampH\bR\x11topupRefusedSince\x88\x01\x01\x12+\n" +
 	"\x04note\x18! \x01(\v2\x12.cards.v2.CardNoteH\tR\x04note\x88\x01\x01\x12+\n" +
 	"\x06places\x18\" \x03(\v2\x13.cards.v2.CardPlaceR\x06places\x12!\n" +
-	"\fplaces_total\x18# \x01(\x05R\vplacesTotalB\x14\n" +
+	"\fplaces_total\x18# \x01(\x05R\vplacesTotal\x12/\n" +
+	"\asummary\x18$ \x01(\v2\x15.cards.v2.CardSummaryR\asummaryB\x14\n" +
 	"\x12_issuer_account_idB\x0e\n" +
 	"\f_daily_limitB\x0e\n" +
 	"\f_replaced_byB\v\n" +
@@ -4006,7 +4205,33 @@ const file_cards_v2_card_proto_rawDesc = "" +
 	"\v_target_usdB\x0e\n" +
 	"\f_next_chargeB\x16\n" +
 	"\x14_topup_refused_sinceB\a\n" +
-	"\x05_noteJ\x04\b\v\x10\fJ\x04\b\x16\x10\x17R\x06holderR\flast_holding\"\x8d\x01\n" +
+	"\x05_noteJ\x04\b\v\x10\fJ\x04\b\x16\x10\x17R\x06holderR\flast_holding\"\x85\x05\n" +
+	"\vCardSummary\x12-\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x19.cards.v2.CardSummaryKindR\x04kind\x120\n" +
+	"\vspent_today\x18\x02 \x01(\v2\x0f.cards.v2.MoneyR\n" +
+	"spentToday\x125\n" +
+	"\vdaily_limit\x18\x03 \x01(\v2\x0f.cards.v2.MoneyH\x00R\n" +
+	"dailyLimit\x88\x01\x01\x123\n" +
+	"\n" +
+	"daily_left\x18\x04 \x01(\v2\x0f.cards.v2.MoneyH\x01R\tdailyLeft\x88\x01\x01\x125\n" +
+	"\vlimit_total\x18\x05 \x01(\v2\x0f.cards.v2.MoneyH\x02R\n" +
+	"limitTotal\x88\x01\x01\x123\n" +
+	"\n" +
+	"limit_left\x18\x06 \x01(\v2\x0f.cards.v2.MoneyH\x03R\tlimitLeft\x88\x01\x01\x120\n" +
+	"\vspent_total\x18\a \x01(\v2\x0f.cards.v2.MoneyR\n" +
+	"spentTotal\x124\n" +
+	"\von_card_usd\x18\b \x01(\v2\x0f.cards.v2.MoneyH\x04R\tonCardUsd\x88\x01\x01\x126\n" +
+	"\ftopup_to_usd\x18\t \x01(\v2\x0f.cards.v2.MoneyH\x05R\n" +
+	"topupToUsd\x88\x01\x01\x124\n" +
+	"\x05as_of\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampH\x06R\x04asOf\x88\x01\x01B\x0e\n" +
+	"\f_daily_limitB\r\n" +
+	"\v_daily_leftB\x0e\n" +
+	"\f_limit_totalB\r\n" +
+	"\v_limit_leftB\x0e\n" +
+	"\f_on_card_usdB\x0f\n" +
+	"\r_topup_to_usdB\b\n" +
+	"\x06_as_of\"\x8d\x01\n" +
 	"\bCardNote\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x122\n" +
 	"\n" +
@@ -4263,7 +4488,11 @@ const file_cards_v2_card_proto_rawDesc = "" +
 	"externalId\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"D\n" +
 	"\x1eCardServiceRemoveUsageResponse\x12\"\n" +
-	"\x04card\x18\x01 \x01(\v2\x0e.cards.v2.CardR\x04card*\x8f\x02\n" +
+	"\x04card\x18\x01 \x01(\v2\x0e.cards.v2.CardR\x04card*n\n" +
+	"\x0fCardSummaryKind\x12!\n" +
+	"\x1dCARD_SUMMARY_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17CARD_SUMMARY_KIND_LIMIT\x10\x01\x12\x1b\n" +
+	"\x17CARD_SUMMARY_KIND_TOPUP\x10\x02*\x8f\x02\n" +
 	"\x10CardStatusReason\x12\"\n" +
 	"\x1eCARD_STATUS_REASON_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCARD_STATUS_REASON_USER_PAUSED\x10\x01\x12$\n" +
@@ -4349,228 +4578,241 @@ func file_cards_v2_card_proto_rawDescGZIP() []byte {
 	return file_cards_v2_card_proto_rawDescData
 }
 
-var file_cards_v2_card_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_cards_v2_card_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_cards_v2_card_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_cards_v2_card_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_cards_v2_card_proto_goTypes = []any{
-	(CardStatusReason)(0),                  // 0: cards.v2.CardStatusReason
-	(BulkAction)(0),                        // 1: cards.v2.BulkAction
-	(BulkOperationState)(0),                // 2: cards.v2.BulkOperationState
-	(RequestCardRequest_Kind)(0),           // 3: cards.v2.RequestCardRequest.Kind
-	(*Card)(nil),                           // 4: cards.v2.Card
-	(*CardNote)(nil),                       // 5: cards.v2.CardNote
-	(*CardPlace)(nil),                      // 6: cards.v2.CardPlace
-	(*CardLink)(nil),                       // 7: cards.v2.CardLink
-	(*Limits)(nil),                         // 8: cards.v2.Limits
-	(*Usage)(nil),                          // 9: cards.v2.Usage
-	(*IssueRequest)(nil),                   // 10: cards.v2.IssueRequest
-	(*OwnerFrame)(nil),                     // 11: cards.v2.OwnerFrame
-	(*IssueResponse)(nil),                  // 12: cards.v2.IssueResponse
-	(*GetRequest)(nil),                     // 13: cards.v2.GetRequest
-	(*GetResponse)(nil),                    // 14: cards.v2.GetResponse
-	(*ListRequest)(nil),                    // 15: cards.v2.ListRequest
-	(*ListResponse)(nil),                   // 16: cards.v2.ListResponse
-	(*UpdateRequest)(nil),                  // 17: cards.v2.UpdateRequest
-	(*UpdateResponse)(nil),                 // 18: cards.v2.UpdateResponse
-	(*PauseRequest)(nil),                   // 19: cards.v2.PauseRequest
-	(*PauseResponse)(nil),                  // 20: cards.v2.PauseResponse
-	(*ResumeRequest)(nil),                  // 21: cards.v2.ResumeRequest
-	(*ResumeResponse)(nil),                 // 22: cards.v2.ResumeResponse
-	(*CloseRequest)(nil),                   // 23: cards.v2.CloseRequest
-	(*CloseResponse)(nil),                  // 24: cards.v2.CloseResponse
-	(*BulkRequest)(nil),                    // 25: cards.v2.BulkRequest
-	(*BulkResponse)(nil),                   // 26: cards.v2.BulkResponse
-	(*GetBulkOperationRequest)(nil),        // 27: cards.v2.GetBulkOperationRequest
-	(*GetBulkOperationResponse)(nil),       // 28: cards.v2.GetBulkOperationResponse
-	(*BulkOperation)(nil),                  // 29: cards.v2.BulkOperation
-	(*BulkFailure)(nil),                    // 30: cards.v2.BulkFailure
-	(*RevealNumberRequest)(nil),            // 31: cards.v2.RevealNumberRequest
-	(*RevealNumberResponse)(nil),           // 32: cards.v2.RevealNumberResponse
-	(*HolderData)(nil),                     // 33: cards.v2.HolderData
-	(*ListChangesRequest)(nil),             // 34: cards.v2.ListChangesRequest
-	(*ListChangesResponse)(nil),            // 35: cards.v2.ListChangesResponse
-	(*CardChange)(nil),                     // 36: cards.v2.CardChange
-	(*ListLiveThreeDSRequest)(nil),         // 37: cards.v2.ListLiveThreeDSRequest
-	(*ListLiveThreeDSResponse)(nil),        // 38: cards.v2.ListLiveThreeDSResponse
-	(*LiveThreeDSCode)(nil),                // 39: cards.v2.LiveThreeDSCode
-	(*RequestCardRequest)(nil),             // 40: cards.v2.RequestCardRequest
-	(*RequestCardResponse)(nil),            // 41: cards.v2.RequestCardResponse
-	(*ListFundingMovesRequest)(nil),        // 42: cards.v2.ListFundingMovesRequest
-	(*ListFundingMovesResponse)(nil),       // 43: cards.v2.ListFundingMovesResponse
-	(*CardFundingMove)(nil),                // 44: cards.v2.CardFundingMove
-	(*FundingMovesTotals)(nil),             // 45: cards.v2.FundingMovesTotals
-	(*SetNoteRequest)(nil),                 // 46: cards.v2.SetNoteRequest
-	(*SetNoteResponse)(nil),                // 47: cards.v2.SetNoteResponse
-	(*CardServiceAddUsageRequest)(nil),     // 48: cards.v2.CardServiceAddUsageRequest
-	(*CardServiceAddUsageResponse)(nil),    // 49: cards.v2.CardServiceAddUsageResponse
-	(*CardServiceRemoveUsageRequest)(nil),  // 50: cards.v2.CardServiceRemoveUsageRequest
-	(*CardServiceRemoveUsageResponse)(nil), // 51: cards.v2.CardServiceRemoveUsageResponse
-	(CardStatus)(0),                        // 52: cards.v2.CardStatus
-	(*Principal)(nil),                      // 53: cards.v2.Principal
-	(*Money)(nil),                          // 54: cards.v2.Money
-	(*timestamppb.Timestamp)(nil),          // 55: google.protobuf.Timestamp
-	(CardFunding)(0),                       // 56: cards.v2.CardFunding
-	(FundingState)(0),                      // 57: cards.v2.FundingState
-	(*ExpectedCharge)(nil),                 // 58: cards.v2.ExpectedCharge
-	(PlaceState)(0),                        // 59: cards.v2.PlaceState
-	(PlaceLink)(0),                         // 60: cards.v2.PlaceLink
-	(PlaceReason)(0),                       // 61: cards.v2.PlaceReason
-	(*Filter)(nil),                         // 62: cards.v2.Filter
-	(*PageRequest)(nil),                    // 63: cards.v2.PageRequest
-	(*PageResponse)(nil),                   // 64: cards.v2.PageResponse
-	(FundingMoveKind)(0),                   // 65: cards.v2.FundingMoveKind
-	(FundingMoveStatus)(0),                 // 66: cards.v2.FundingMoveStatus
-	(FundingReason)(0),                     // 67: cards.v2.FundingReason
-	(*GetCardFundingRequest)(nil),          // 68: cards.v2.GetCardFundingRequest
-	(*FundNowRequest)(nil),                 // 69: cards.v2.FundNowRequest
-	(*ConfirmPlaceRequest)(nil),            // 70: cards.v2.ConfirmPlaceRequest
-	(*ListChargeAsksRequest)(nil),          // 71: cards.v2.ListChargeAsksRequest
-	(*AnswerChargeAskRequest)(nil),         // 72: cards.v2.AnswerChargeAskRequest
-	(*GetCardFundingResponse)(nil),         // 73: cards.v2.GetCardFundingResponse
-	(*FundNowResponse)(nil),                // 74: cards.v2.FundNowResponse
-	(*ConfirmPlaceResponse)(nil),           // 75: cards.v2.ConfirmPlaceResponse
-	(*ListChargeAsksResponse)(nil),         // 76: cards.v2.ListChargeAsksResponse
-	(*AnswerChargeAskResponse)(nil),        // 77: cards.v2.AnswerChargeAskResponse
+	(CardSummaryKind)(0),                   // 0: cards.v2.CardSummaryKind
+	(CardStatusReason)(0),                  // 1: cards.v2.CardStatusReason
+	(BulkAction)(0),                        // 2: cards.v2.BulkAction
+	(BulkOperationState)(0),                // 3: cards.v2.BulkOperationState
+	(RequestCardRequest_Kind)(0),           // 4: cards.v2.RequestCardRequest.Kind
+	(*Card)(nil),                           // 5: cards.v2.Card
+	(*CardSummary)(nil),                    // 6: cards.v2.CardSummary
+	(*CardNote)(nil),                       // 7: cards.v2.CardNote
+	(*CardPlace)(nil),                      // 8: cards.v2.CardPlace
+	(*CardLink)(nil),                       // 9: cards.v2.CardLink
+	(*Limits)(nil),                         // 10: cards.v2.Limits
+	(*Usage)(nil),                          // 11: cards.v2.Usage
+	(*IssueRequest)(nil),                   // 12: cards.v2.IssueRequest
+	(*OwnerFrame)(nil),                     // 13: cards.v2.OwnerFrame
+	(*IssueResponse)(nil),                  // 14: cards.v2.IssueResponse
+	(*GetRequest)(nil),                     // 15: cards.v2.GetRequest
+	(*GetResponse)(nil),                    // 16: cards.v2.GetResponse
+	(*ListRequest)(nil),                    // 17: cards.v2.ListRequest
+	(*ListResponse)(nil),                   // 18: cards.v2.ListResponse
+	(*UpdateRequest)(nil),                  // 19: cards.v2.UpdateRequest
+	(*UpdateResponse)(nil),                 // 20: cards.v2.UpdateResponse
+	(*PauseRequest)(nil),                   // 21: cards.v2.PauseRequest
+	(*PauseResponse)(nil),                  // 22: cards.v2.PauseResponse
+	(*ResumeRequest)(nil),                  // 23: cards.v2.ResumeRequest
+	(*ResumeResponse)(nil),                 // 24: cards.v2.ResumeResponse
+	(*CloseRequest)(nil),                   // 25: cards.v2.CloseRequest
+	(*CloseResponse)(nil),                  // 26: cards.v2.CloseResponse
+	(*BulkRequest)(nil),                    // 27: cards.v2.BulkRequest
+	(*BulkResponse)(nil),                   // 28: cards.v2.BulkResponse
+	(*GetBulkOperationRequest)(nil),        // 29: cards.v2.GetBulkOperationRequest
+	(*GetBulkOperationResponse)(nil),       // 30: cards.v2.GetBulkOperationResponse
+	(*BulkOperation)(nil),                  // 31: cards.v2.BulkOperation
+	(*BulkFailure)(nil),                    // 32: cards.v2.BulkFailure
+	(*RevealNumberRequest)(nil),            // 33: cards.v2.RevealNumberRequest
+	(*RevealNumberResponse)(nil),           // 34: cards.v2.RevealNumberResponse
+	(*HolderData)(nil),                     // 35: cards.v2.HolderData
+	(*ListChangesRequest)(nil),             // 36: cards.v2.ListChangesRequest
+	(*ListChangesResponse)(nil),            // 37: cards.v2.ListChangesResponse
+	(*CardChange)(nil),                     // 38: cards.v2.CardChange
+	(*ListLiveThreeDSRequest)(nil),         // 39: cards.v2.ListLiveThreeDSRequest
+	(*ListLiveThreeDSResponse)(nil),        // 40: cards.v2.ListLiveThreeDSResponse
+	(*LiveThreeDSCode)(nil),                // 41: cards.v2.LiveThreeDSCode
+	(*RequestCardRequest)(nil),             // 42: cards.v2.RequestCardRequest
+	(*RequestCardResponse)(nil),            // 43: cards.v2.RequestCardResponse
+	(*ListFundingMovesRequest)(nil),        // 44: cards.v2.ListFundingMovesRequest
+	(*ListFundingMovesResponse)(nil),       // 45: cards.v2.ListFundingMovesResponse
+	(*CardFundingMove)(nil),                // 46: cards.v2.CardFundingMove
+	(*FundingMovesTotals)(nil),             // 47: cards.v2.FundingMovesTotals
+	(*SetNoteRequest)(nil),                 // 48: cards.v2.SetNoteRequest
+	(*SetNoteResponse)(nil),                // 49: cards.v2.SetNoteResponse
+	(*CardServiceAddUsageRequest)(nil),     // 50: cards.v2.CardServiceAddUsageRequest
+	(*CardServiceAddUsageResponse)(nil),    // 51: cards.v2.CardServiceAddUsageResponse
+	(*CardServiceRemoveUsageRequest)(nil),  // 52: cards.v2.CardServiceRemoveUsageRequest
+	(*CardServiceRemoveUsageResponse)(nil), // 53: cards.v2.CardServiceRemoveUsageResponse
+	(CardStatus)(0),                        // 54: cards.v2.CardStatus
+	(*Principal)(nil),                      // 55: cards.v2.Principal
+	(*Money)(nil),                          // 56: cards.v2.Money
+	(*timestamppb.Timestamp)(nil),          // 57: google.protobuf.Timestamp
+	(CardFunding)(0),                       // 58: cards.v2.CardFunding
+	(FundingState)(0),                      // 59: cards.v2.FundingState
+	(*ExpectedCharge)(nil),                 // 60: cards.v2.ExpectedCharge
+	(PlaceState)(0),                        // 61: cards.v2.PlaceState
+	(PlaceLink)(0),                         // 62: cards.v2.PlaceLink
+	(PlaceReason)(0),                       // 63: cards.v2.PlaceReason
+	(*Filter)(nil),                         // 64: cards.v2.Filter
+	(*PageRequest)(nil),                    // 65: cards.v2.PageRequest
+	(*PageResponse)(nil),                   // 66: cards.v2.PageResponse
+	(FundingMoveKind)(0),                   // 67: cards.v2.FundingMoveKind
+	(FundingMoveStatus)(0),                 // 68: cards.v2.FundingMoveStatus
+	(FundingReason)(0),                     // 69: cards.v2.FundingReason
+	(*GetCardFundingRequest)(nil),          // 70: cards.v2.GetCardFundingRequest
+	(*FundNowRequest)(nil),                 // 71: cards.v2.FundNowRequest
+	(*ConfirmPlaceRequest)(nil),            // 72: cards.v2.ConfirmPlaceRequest
+	(*ListChargeAsksRequest)(nil),          // 73: cards.v2.ListChargeAsksRequest
+	(*AnswerChargeAskRequest)(nil),         // 74: cards.v2.AnswerChargeAskRequest
+	(*GetCardFundingResponse)(nil),         // 75: cards.v2.GetCardFundingResponse
+	(*FundNowResponse)(nil),                // 76: cards.v2.FundNowResponse
+	(*ConfirmPlaceResponse)(nil),           // 77: cards.v2.ConfirmPlaceResponse
+	(*ListChargeAsksResponse)(nil),         // 78: cards.v2.ListChargeAsksResponse
+	(*AnswerChargeAskResponse)(nil),        // 79: cards.v2.AnswerChargeAskResponse
 }
 var file_cards_v2_card_proto_depIdxs = []int32{
-	52,  // 0: cards.v2.Card.status:type_name -> cards.v2.CardStatus
-	53,  // 1: cards.v2.Card.owner:type_name -> cards.v2.Principal
-	8,   // 2: cards.v2.Card.limits:type_name -> cards.v2.Limits
-	54,  // 3: cards.v2.Card.spent_total:type_name -> cards.v2.Money
-	54,  // 4: cards.v2.Card.spent_today:type_name -> cards.v2.Money
-	9,   // 5: cards.v2.Card.usages:type_name -> cards.v2.Usage
-	55,  // 6: cards.v2.Card.created_at:type_name -> google.protobuf.Timestamp
-	55,  // 7: cards.v2.Card.updated_at:type_name -> google.protobuf.Timestamp
-	54,  // 8: cards.v2.Card.daily_limit:type_name -> cards.v2.Money
-	0,   // 9: cards.v2.Card.status_reason:type_name -> cards.v2.CardStatusReason
-	7,   // 10: cards.v2.Card.replaced_by:type_name -> cards.v2.CardLink
-	7,   // 11: cards.v2.Card.replaces:type_name -> cards.v2.CardLink
-	55,  // 12: cards.v2.Card.synced_at:type_name -> google.protobuf.Timestamp
-	56,  // 13: cards.v2.Card.funding:type_name -> cards.v2.CardFunding
-	54,  // 14: cards.v2.Card.on_card_usd:type_name -> cards.v2.Money
-	54,  // 15: cards.v2.Card.target_usd:type_name -> cards.v2.Money
-	57,  // 16: cards.v2.Card.funding_state:type_name -> cards.v2.FundingState
-	58,  // 17: cards.v2.Card.next_charge:type_name -> cards.v2.ExpectedCharge
-	55,  // 18: cards.v2.Card.topup_refused_since:type_name -> google.protobuf.Timestamp
-	5,   // 19: cards.v2.Card.note:type_name -> cards.v2.CardNote
-	6,   // 20: cards.v2.Card.places:type_name -> cards.v2.CardPlace
-	53,  // 21: cards.v2.CardNote.updated_by:type_name -> cards.v2.Principal
-	55,  // 22: cards.v2.CardNote.updated_at:type_name -> google.protobuf.Timestamp
-	59,  // 23: cards.v2.CardPlace.state:type_name -> cards.v2.PlaceState
-	60,  // 24: cards.v2.CardPlace.link:type_name -> cards.v2.PlaceLink
-	55,  // 25: cards.v2.CardPlace.seen_at:type_name -> google.protobuf.Timestamp
-	61,  // 26: cards.v2.CardPlace.reason_code:type_name -> cards.v2.PlaceReason
-	55,  // 27: cards.v2.CardPlace.since:type_name -> google.protobuf.Timestamp
-	55,  // 28: cards.v2.CardLink.at:type_name -> google.protobuf.Timestamp
-	54,  // 29: cards.v2.Limits.total:type_name -> cards.v2.Money
-	54,  // 30: cards.v2.Limits.per_txn:type_name -> cards.v2.Money
-	53,  // 31: cards.v2.Usage.added_by:type_name -> cards.v2.Principal
-	55,  // 32: cards.v2.Usage.added_at:type_name -> google.protobuf.Timestamp
-	53,  // 33: cards.v2.Usage.operator:type_name -> cards.v2.Principal
-	53,  // 34: cards.v2.IssueRequest.owner:type_name -> cards.v2.Principal
-	8,   // 35: cards.v2.IssueRequest.limits:type_name -> cards.v2.Limits
-	11,  // 36: cards.v2.IssueRequest.owner_frame:type_name -> cards.v2.OwnerFrame
-	54,  // 37: cards.v2.OwnerFrame.daily:type_name -> cards.v2.Money
-	4,   // 38: cards.v2.IssueResponse.cards:type_name -> cards.v2.Card
-	4,   // 39: cards.v2.GetResponse.card:type_name -> cards.v2.Card
-	62,  // 40: cards.v2.ListRequest.filter:type_name -> cards.v2.Filter
-	63,  // 41: cards.v2.ListRequest.page:type_name -> cards.v2.PageRequest
-	4,   // 42: cards.v2.ListResponse.cards:type_name -> cards.v2.Card
-	64,  // 43: cards.v2.ListResponse.page:type_name -> cards.v2.PageResponse
-	8,   // 44: cards.v2.UpdateRequest.limits:type_name -> cards.v2.Limits
-	4,   // 45: cards.v2.UpdateResponse.card:type_name -> cards.v2.Card
-	4,   // 46: cards.v2.PauseResponse.card:type_name -> cards.v2.Card
-	4,   // 47: cards.v2.ResumeResponse.card:type_name -> cards.v2.Card
-	4,   // 48: cards.v2.CloseResponse.card:type_name -> cards.v2.Card
-	62,  // 49: cards.v2.BulkRequest.filter:type_name -> cards.v2.Filter
-	1,   // 50: cards.v2.BulkRequest.action:type_name -> cards.v2.BulkAction
-	8,   // 51: cards.v2.BulkRequest.limits:type_name -> cards.v2.Limits
-	30,  // 52: cards.v2.BulkResponse.failures:type_name -> cards.v2.BulkFailure
-	29,  // 53: cards.v2.GetBulkOperationResponse.operation:type_name -> cards.v2.BulkOperation
-	1,   // 54: cards.v2.BulkOperation.action:type_name -> cards.v2.BulkAction
-	2,   // 55: cards.v2.BulkOperation.state:type_name -> cards.v2.BulkOperationState
-	30,  // 56: cards.v2.BulkOperation.failures:type_name -> cards.v2.BulkFailure
-	53,  // 57: cards.v2.BulkOperation.started_by:type_name -> cards.v2.Principal
-	55,  // 58: cards.v2.BulkOperation.started_at:type_name -> google.protobuf.Timestamp
-	55,  // 59: cards.v2.BulkOperation.finished_at:type_name -> google.protobuf.Timestamp
-	33,  // 60: cards.v2.RevealNumberResponse.holder:type_name -> cards.v2.HolderData
-	55,  // 61: cards.v2.RevealNumberResponse.visible_until:type_name -> google.protobuf.Timestamp
-	62,  // 62: cards.v2.ListChangesRequest.filter:type_name -> cards.v2.Filter
-	63,  // 63: cards.v2.ListChangesRequest.page:type_name -> cards.v2.PageRequest
-	36,  // 64: cards.v2.ListChangesResponse.changes:type_name -> cards.v2.CardChange
-	64,  // 65: cards.v2.ListChangesResponse.page:type_name -> cards.v2.PageResponse
-	53,  // 66: cards.v2.CardChange.actor:type_name -> cards.v2.Principal
-	53,  // 67: cards.v2.CardChange.on_behalf_of:type_name -> cards.v2.Principal
-	55,  // 68: cards.v2.CardChange.at:type_name -> google.protobuf.Timestamp
-	39,  // 69: cards.v2.ListLiveThreeDSResponse.codes:type_name -> cards.v2.LiveThreeDSCode
-	55,  // 70: cards.v2.LiveThreeDSCode.received_at:type_name -> google.protobuf.Timestamp
-	55,  // 71: cards.v2.LiveThreeDSCode.expires_at:type_name -> google.protobuf.Timestamp
-	3,   // 72: cards.v2.RequestCardRequest.kind:type_name -> cards.v2.RequestCardRequest.Kind
-	55,  // 73: cards.v2.ListFundingMovesRequest.from:type_name -> google.protobuf.Timestamp
-	55,  // 74: cards.v2.ListFundingMovesRequest.to:type_name -> google.protobuf.Timestamp
-	63,  // 75: cards.v2.ListFundingMovesRequest.page:type_name -> cards.v2.PageRequest
-	44,  // 76: cards.v2.ListFundingMovesResponse.moves:type_name -> cards.v2.CardFundingMove
-	45,  // 77: cards.v2.ListFundingMovesResponse.totals:type_name -> cards.v2.FundingMovesTotals
-	64,  // 78: cards.v2.ListFundingMovesResponse.page:type_name -> cards.v2.PageResponse
-	65,  // 79: cards.v2.CardFundingMove.kind:type_name -> cards.v2.FundingMoveKind
-	66,  // 80: cards.v2.CardFundingMove.status:type_name -> cards.v2.FundingMoveStatus
-	67,  // 81: cards.v2.CardFundingMove.reason:type_name -> cards.v2.FundingReason
-	53,  // 82: cards.v2.CardFundingMove.person:type_name -> cards.v2.Principal
-	55,  // 83: cards.v2.CardFundingMove.created_at:type_name -> google.protobuf.Timestamp
-	55,  // 84: cards.v2.CardFundingMove.finished_at:type_name -> google.protobuf.Timestamp
-	5,   // 85: cards.v2.SetNoteResponse.note:type_name -> cards.v2.CardNote
-	9,   // 86: cards.v2.CardServiceAddUsageRequest.usage:type_name -> cards.v2.Usage
-	8,   // 87: cards.v2.CardServiceAddUsageRequest.limits:type_name -> cards.v2.Limits
-	4,   // 88: cards.v2.CardServiceAddUsageResponse.card:type_name -> cards.v2.Card
-	4,   // 89: cards.v2.CardServiceRemoveUsageResponse.card:type_name -> cards.v2.Card
-	10,  // 90: cards.v2.CardService.Issue:input_type -> cards.v2.IssueRequest
-	13,  // 91: cards.v2.CardService.Get:input_type -> cards.v2.GetRequest
-	15,  // 92: cards.v2.CardService.List:input_type -> cards.v2.ListRequest
-	17,  // 93: cards.v2.CardService.Update:input_type -> cards.v2.UpdateRequest
-	19,  // 94: cards.v2.CardService.Pause:input_type -> cards.v2.PauseRequest
-	21,  // 95: cards.v2.CardService.Resume:input_type -> cards.v2.ResumeRequest
-	23,  // 96: cards.v2.CardService.Close:input_type -> cards.v2.CloseRequest
-	25,  // 97: cards.v2.CardService.Bulk:input_type -> cards.v2.BulkRequest
-	27,  // 98: cards.v2.CardService.GetBulkOperation:input_type -> cards.v2.GetBulkOperationRequest
-	31,  // 99: cards.v2.CardService.RevealNumber:input_type -> cards.v2.RevealNumberRequest
-	34,  // 100: cards.v2.CardService.ListChanges:input_type -> cards.v2.ListChangesRequest
-	68,  // 101: cards.v2.CardService.GetCardFunding:input_type -> cards.v2.GetCardFundingRequest
-	69,  // 102: cards.v2.CardService.FundNow:input_type -> cards.v2.FundNowRequest
-	70,  // 103: cards.v2.CardService.ConfirmPlace:input_type -> cards.v2.ConfirmPlaceRequest
-	71,  // 104: cards.v2.CardService.ListChargeAsks:input_type -> cards.v2.ListChargeAsksRequest
-	72,  // 105: cards.v2.CardService.AnswerChargeAsk:input_type -> cards.v2.AnswerChargeAskRequest
-	37,  // 106: cards.v2.CardService.ListLiveThreeDS:input_type -> cards.v2.ListLiveThreeDSRequest
-	40,  // 107: cards.v2.CardService.RequestCard:input_type -> cards.v2.RequestCardRequest
-	46,  // 108: cards.v2.CardService.SetNote:input_type -> cards.v2.SetNoteRequest
-	42,  // 109: cards.v2.CardService.ListFundingMoves:input_type -> cards.v2.ListFundingMovesRequest
-	48,  // 110: cards.v2.CardService.AddUsage:input_type -> cards.v2.CardServiceAddUsageRequest
-	50,  // 111: cards.v2.CardService.RemoveUsage:input_type -> cards.v2.CardServiceRemoveUsageRequest
-	12,  // 112: cards.v2.CardService.Issue:output_type -> cards.v2.IssueResponse
-	14,  // 113: cards.v2.CardService.Get:output_type -> cards.v2.GetResponse
-	16,  // 114: cards.v2.CardService.List:output_type -> cards.v2.ListResponse
-	18,  // 115: cards.v2.CardService.Update:output_type -> cards.v2.UpdateResponse
-	20,  // 116: cards.v2.CardService.Pause:output_type -> cards.v2.PauseResponse
-	22,  // 117: cards.v2.CardService.Resume:output_type -> cards.v2.ResumeResponse
-	24,  // 118: cards.v2.CardService.Close:output_type -> cards.v2.CloseResponse
-	26,  // 119: cards.v2.CardService.Bulk:output_type -> cards.v2.BulkResponse
-	28,  // 120: cards.v2.CardService.GetBulkOperation:output_type -> cards.v2.GetBulkOperationResponse
-	32,  // 121: cards.v2.CardService.RevealNumber:output_type -> cards.v2.RevealNumberResponse
-	35,  // 122: cards.v2.CardService.ListChanges:output_type -> cards.v2.ListChangesResponse
-	73,  // 123: cards.v2.CardService.GetCardFunding:output_type -> cards.v2.GetCardFundingResponse
-	74,  // 124: cards.v2.CardService.FundNow:output_type -> cards.v2.FundNowResponse
-	75,  // 125: cards.v2.CardService.ConfirmPlace:output_type -> cards.v2.ConfirmPlaceResponse
-	76,  // 126: cards.v2.CardService.ListChargeAsks:output_type -> cards.v2.ListChargeAsksResponse
-	77,  // 127: cards.v2.CardService.AnswerChargeAsk:output_type -> cards.v2.AnswerChargeAskResponse
-	38,  // 128: cards.v2.CardService.ListLiveThreeDS:output_type -> cards.v2.ListLiveThreeDSResponse
-	41,  // 129: cards.v2.CardService.RequestCard:output_type -> cards.v2.RequestCardResponse
-	47,  // 130: cards.v2.CardService.SetNote:output_type -> cards.v2.SetNoteResponse
-	43,  // 131: cards.v2.CardService.ListFundingMoves:output_type -> cards.v2.ListFundingMovesResponse
-	49,  // 132: cards.v2.CardService.AddUsage:output_type -> cards.v2.CardServiceAddUsageResponse
-	51,  // 133: cards.v2.CardService.RemoveUsage:output_type -> cards.v2.CardServiceRemoveUsageResponse
-	112, // [112:134] is the sub-list for method output_type
-	90,  // [90:112] is the sub-list for method input_type
-	90,  // [90:90] is the sub-list for extension type_name
-	90,  // [90:90] is the sub-list for extension extendee
-	0,   // [0:90] is the sub-list for field type_name
+	54,  // 0: cards.v2.Card.status:type_name -> cards.v2.CardStatus
+	55,  // 1: cards.v2.Card.owner:type_name -> cards.v2.Principal
+	10,  // 2: cards.v2.Card.limits:type_name -> cards.v2.Limits
+	56,  // 3: cards.v2.Card.spent_total:type_name -> cards.v2.Money
+	56,  // 4: cards.v2.Card.spent_today:type_name -> cards.v2.Money
+	11,  // 5: cards.v2.Card.usages:type_name -> cards.v2.Usage
+	57,  // 6: cards.v2.Card.created_at:type_name -> google.protobuf.Timestamp
+	57,  // 7: cards.v2.Card.updated_at:type_name -> google.protobuf.Timestamp
+	56,  // 8: cards.v2.Card.daily_limit:type_name -> cards.v2.Money
+	1,   // 9: cards.v2.Card.status_reason:type_name -> cards.v2.CardStatusReason
+	9,   // 10: cards.v2.Card.replaced_by:type_name -> cards.v2.CardLink
+	9,   // 11: cards.v2.Card.replaces:type_name -> cards.v2.CardLink
+	57,  // 12: cards.v2.Card.synced_at:type_name -> google.protobuf.Timestamp
+	58,  // 13: cards.v2.Card.funding:type_name -> cards.v2.CardFunding
+	56,  // 14: cards.v2.Card.on_card_usd:type_name -> cards.v2.Money
+	56,  // 15: cards.v2.Card.target_usd:type_name -> cards.v2.Money
+	59,  // 16: cards.v2.Card.funding_state:type_name -> cards.v2.FundingState
+	60,  // 17: cards.v2.Card.next_charge:type_name -> cards.v2.ExpectedCharge
+	57,  // 18: cards.v2.Card.topup_refused_since:type_name -> google.protobuf.Timestamp
+	7,   // 19: cards.v2.Card.note:type_name -> cards.v2.CardNote
+	8,   // 20: cards.v2.Card.places:type_name -> cards.v2.CardPlace
+	6,   // 21: cards.v2.Card.summary:type_name -> cards.v2.CardSummary
+	0,   // 22: cards.v2.CardSummary.kind:type_name -> cards.v2.CardSummaryKind
+	56,  // 23: cards.v2.CardSummary.spent_today:type_name -> cards.v2.Money
+	56,  // 24: cards.v2.CardSummary.daily_limit:type_name -> cards.v2.Money
+	56,  // 25: cards.v2.CardSummary.daily_left:type_name -> cards.v2.Money
+	56,  // 26: cards.v2.CardSummary.limit_total:type_name -> cards.v2.Money
+	56,  // 27: cards.v2.CardSummary.limit_left:type_name -> cards.v2.Money
+	56,  // 28: cards.v2.CardSummary.spent_total:type_name -> cards.v2.Money
+	56,  // 29: cards.v2.CardSummary.on_card_usd:type_name -> cards.v2.Money
+	56,  // 30: cards.v2.CardSummary.topup_to_usd:type_name -> cards.v2.Money
+	57,  // 31: cards.v2.CardSummary.as_of:type_name -> google.protobuf.Timestamp
+	55,  // 32: cards.v2.CardNote.updated_by:type_name -> cards.v2.Principal
+	57,  // 33: cards.v2.CardNote.updated_at:type_name -> google.protobuf.Timestamp
+	61,  // 34: cards.v2.CardPlace.state:type_name -> cards.v2.PlaceState
+	62,  // 35: cards.v2.CardPlace.link:type_name -> cards.v2.PlaceLink
+	57,  // 36: cards.v2.CardPlace.seen_at:type_name -> google.protobuf.Timestamp
+	63,  // 37: cards.v2.CardPlace.reason_code:type_name -> cards.v2.PlaceReason
+	57,  // 38: cards.v2.CardPlace.since:type_name -> google.protobuf.Timestamp
+	57,  // 39: cards.v2.CardLink.at:type_name -> google.protobuf.Timestamp
+	56,  // 40: cards.v2.Limits.total:type_name -> cards.v2.Money
+	56,  // 41: cards.v2.Limits.per_txn:type_name -> cards.v2.Money
+	55,  // 42: cards.v2.Usage.added_by:type_name -> cards.v2.Principal
+	57,  // 43: cards.v2.Usage.added_at:type_name -> google.protobuf.Timestamp
+	55,  // 44: cards.v2.Usage.operator:type_name -> cards.v2.Principal
+	55,  // 45: cards.v2.IssueRequest.owner:type_name -> cards.v2.Principal
+	10,  // 46: cards.v2.IssueRequest.limits:type_name -> cards.v2.Limits
+	13,  // 47: cards.v2.IssueRequest.owner_frame:type_name -> cards.v2.OwnerFrame
+	56,  // 48: cards.v2.OwnerFrame.daily:type_name -> cards.v2.Money
+	5,   // 49: cards.v2.IssueResponse.cards:type_name -> cards.v2.Card
+	5,   // 50: cards.v2.GetResponse.card:type_name -> cards.v2.Card
+	64,  // 51: cards.v2.ListRequest.filter:type_name -> cards.v2.Filter
+	65,  // 52: cards.v2.ListRequest.page:type_name -> cards.v2.PageRequest
+	5,   // 53: cards.v2.ListResponse.cards:type_name -> cards.v2.Card
+	66,  // 54: cards.v2.ListResponse.page:type_name -> cards.v2.PageResponse
+	10,  // 55: cards.v2.UpdateRequest.limits:type_name -> cards.v2.Limits
+	5,   // 56: cards.v2.UpdateResponse.card:type_name -> cards.v2.Card
+	5,   // 57: cards.v2.PauseResponse.card:type_name -> cards.v2.Card
+	5,   // 58: cards.v2.ResumeResponse.card:type_name -> cards.v2.Card
+	5,   // 59: cards.v2.CloseResponse.card:type_name -> cards.v2.Card
+	64,  // 60: cards.v2.BulkRequest.filter:type_name -> cards.v2.Filter
+	2,   // 61: cards.v2.BulkRequest.action:type_name -> cards.v2.BulkAction
+	10,  // 62: cards.v2.BulkRequest.limits:type_name -> cards.v2.Limits
+	32,  // 63: cards.v2.BulkResponse.failures:type_name -> cards.v2.BulkFailure
+	31,  // 64: cards.v2.GetBulkOperationResponse.operation:type_name -> cards.v2.BulkOperation
+	2,   // 65: cards.v2.BulkOperation.action:type_name -> cards.v2.BulkAction
+	3,   // 66: cards.v2.BulkOperation.state:type_name -> cards.v2.BulkOperationState
+	32,  // 67: cards.v2.BulkOperation.failures:type_name -> cards.v2.BulkFailure
+	55,  // 68: cards.v2.BulkOperation.started_by:type_name -> cards.v2.Principal
+	57,  // 69: cards.v2.BulkOperation.started_at:type_name -> google.protobuf.Timestamp
+	57,  // 70: cards.v2.BulkOperation.finished_at:type_name -> google.protobuf.Timestamp
+	35,  // 71: cards.v2.RevealNumberResponse.holder:type_name -> cards.v2.HolderData
+	57,  // 72: cards.v2.RevealNumberResponse.visible_until:type_name -> google.protobuf.Timestamp
+	64,  // 73: cards.v2.ListChangesRequest.filter:type_name -> cards.v2.Filter
+	65,  // 74: cards.v2.ListChangesRequest.page:type_name -> cards.v2.PageRequest
+	38,  // 75: cards.v2.ListChangesResponse.changes:type_name -> cards.v2.CardChange
+	66,  // 76: cards.v2.ListChangesResponse.page:type_name -> cards.v2.PageResponse
+	55,  // 77: cards.v2.CardChange.actor:type_name -> cards.v2.Principal
+	55,  // 78: cards.v2.CardChange.on_behalf_of:type_name -> cards.v2.Principal
+	57,  // 79: cards.v2.CardChange.at:type_name -> google.protobuf.Timestamp
+	41,  // 80: cards.v2.ListLiveThreeDSResponse.codes:type_name -> cards.v2.LiveThreeDSCode
+	57,  // 81: cards.v2.LiveThreeDSCode.received_at:type_name -> google.protobuf.Timestamp
+	57,  // 82: cards.v2.LiveThreeDSCode.expires_at:type_name -> google.protobuf.Timestamp
+	4,   // 83: cards.v2.RequestCardRequest.kind:type_name -> cards.v2.RequestCardRequest.Kind
+	57,  // 84: cards.v2.ListFundingMovesRequest.from:type_name -> google.protobuf.Timestamp
+	57,  // 85: cards.v2.ListFundingMovesRequest.to:type_name -> google.protobuf.Timestamp
+	65,  // 86: cards.v2.ListFundingMovesRequest.page:type_name -> cards.v2.PageRequest
+	46,  // 87: cards.v2.ListFundingMovesResponse.moves:type_name -> cards.v2.CardFundingMove
+	47,  // 88: cards.v2.ListFundingMovesResponse.totals:type_name -> cards.v2.FundingMovesTotals
+	66,  // 89: cards.v2.ListFundingMovesResponse.page:type_name -> cards.v2.PageResponse
+	67,  // 90: cards.v2.CardFundingMove.kind:type_name -> cards.v2.FundingMoveKind
+	68,  // 91: cards.v2.CardFundingMove.status:type_name -> cards.v2.FundingMoveStatus
+	69,  // 92: cards.v2.CardFundingMove.reason:type_name -> cards.v2.FundingReason
+	55,  // 93: cards.v2.CardFundingMove.person:type_name -> cards.v2.Principal
+	57,  // 94: cards.v2.CardFundingMove.created_at:type_name -> google.protobuf.Timestamp
+	57,  // 95: cards.v2.CardFundingMove.finished_at:type_name -> google.protobuf.Timestamp
+	7,   // 96: cards.v2.SetNoteResponse.note:type_name -> cards.v2.CardNote
+	11,  // 97: cards.v2.CardServiceAddUsageRequest.usage:type_name -> cards.v2.Usage
+	10,  // 98: cards.v2.CardServiceAddUsageRequest.limits:type_name -> cards.v2.Limits
+	5,   // 99: cards.v2.CardServiceAddUsageResponse.card:type_name -> cards.v2.Card
+	5,   // 100: cards.v2.CardServiceRemoveUsageResponse.card:type_name -> cards.v2.Card
+	12,  // 101: cards.v2.CardService.Issue:input_type -> cards.v2.IssueRequest
+	15,  // 102: cards.v2.CardService.Get:input_type -> cards.v2.GetRequest
+	17,  // 103: cards.v2.CardService.List:input_type -> cards.v2.ListRequest
+	19,  // 104: cards.v2.CardService.Update:input_type -> cards.v2.UpdateRequest
+	21,  // 105: cards.v2.CardService.Pause:input_type -> cards.v2.PauseRequest
+	23,  // 106: cards.v2.CardService.Resume:input_type -> cards.v2.ResumeRequest
+	25,  // 107: cards.v2.CardService.Close:input_type -> cards.v2.CloseRequest
+	27,  // 108: cards.v2.CardService.Bulk:input_type -> cards.v2.BulkRequest
+	29,  // 109: cards.v2.CardService.GetBulkOperation:input_type -> cards.v2.GetBulkOperationRequest
+	33,  // 110: cards.v2.CardService.RevealNumber:input_type -> cards.v2.RevealNumberRequest
+	36,  // 111: cards.v2.CardService.ListChanges:input_type -> cards.v2.ListChangesRequest
+	70,  // 112: cards.v2.CardService.GetCardFunding:input_type -> cards.v2.GetCardFundingRequest
+	71,  // 113: cards.v2.CardService.FundNow:input_type -> cards.v2.FundNowRequest
+	72,  // 114: cards.v2.CardService.ConfirmPlace:input_type -> cards.v2.ConfirmPlaceRequest
+	73,  // 115: cards.v2.CardService.ListChargeAsks:input_type -> cards.v2.ListChargeAsksRequest
+	74,  // 116: cards.v2.CardService.AnswerChargeAsk:input_type -> cards.v2.AnswerChargeAskRequest
+	39,  // 117: cards.v2.CardService.ListLiveThreeDS:input_type -> cards.v2.ListLiveThreeDSRequest
+	42,  // 118: cards.v2.CardService.RequestCard:input_type -> cards.v2.RequestCardRequest
+	48,  // 119: cards.v2.CardService.SetNote:input_type -> cards.v2.SetNoteRequest
+	44,  // 120: cards.v2.CardService.ListFundingMoves:input_type -> cards.v2.ListFundingMovesRequest
+	50,  // 121: cards.v2.CardService.AddUsage:input_type -> cards.v2.CardServiceAddUsageRequest
+	52,  // 122: cards.v2.CardService.RemoveUsage:input_type -> cards.v2.CardServiceRemoveUsageRequest
+	14,  // 123: cards.v2.CardService.Issue:output_type -> cards.v2.IssueResponse
+	16,  // 124: cards.v2.CardService.Get:output_type -> cards.v2.GetResponse
+	18,  // 125: cards.v2.CardService.List:output_type -> cards.v2.ListResponse
+	20,  // 126: cards.v2.CardService.Update:output_type -> cards.v2.UpdateResponse
+	22,  // 127: cards.v2.CardService.Pause:output_type -> cards.v2.PauseResponse
+	24,  // 128: cards.v2.CardService.Resume:output_type -> cards.v2.ResumeResponse
+	26,  // 129: cards.v2.CardService.Close:output_type -> cards.v2.CloseResponse
+	28,  // 130: cards.v2.CardService.Bulk:output_type -> cards.v2.BulkResponse
+	30,  // 131: cards.v2.CardService.GetBulkOperation:output_type -> cards.v2.GetBulkOperationResponse
+	34,  // 132: cards.v2.CardService.RevealNumber:output_type -> cards.v2.RevealNumberResponse
+	37,  // 133: cards.v2.CardService.ListChanges:output_type -> cards.v2.ListChangesResponse
+	75,  // 134: cards.v2.CardService.GetCardFunding:output_type -> cards.v2.GetCardFundingResponse
+	76,  // 135: cards.v2.CardService.FundNow:output_type -> cards.v2.FundNowResponse
+	77,  // 136: cards.v2.CardService.ConfirmPlace:output_type -> cards.v2.ConfirmPlaceResponse
+	78,  // 137: cards.v2.CardService.ListChargeAsks:output_type -> cards.v2.ListChargeAsksResponse
+	79,  // 138: cards.v2.CardService.AnswerChargeAsk:output_type -> cards.v2.AnswerChargeAskResponse
+	40,  // 139: cards.v2.CardService.ListLiveThreeDS:output_type -> cards.v2.ListLiveThreeDSResponse
+	43,  // 140: cards.v2.CardService.RequestCard:output_type -> cards.v2.RequestCardResponse
+	49,  // 141: cards.v2.CardService.SetNote:output_type -> cards.v2.SetNoteResponse
+	45,  // 142: cards.v2.CardService.ListFundingMoves:output_type -> cards.v2.ListFundingMovesResponse
+	51,  // 143: cards.v2.CardService.AddUsage:output_type -> cards.v2.CardServiceAddUsageResponse
+	53,  // 144: cards.v2.CardService.RemoveUsage:output_type -> cards.v2.CardServiceRemoveUsageResponse
+	123, // [123:145] is the sub-list for method output_type
+	101, // [101:123] is the sub-list for method input_type
+	101, // [101:101] is the sub-list for extension type_name
+	101, // [101:101] is the sub-list for extension extendee
+	0,   // [0:101] is the sub-list for field type_name
 }
 
 func init() { file_cards_v2_card_proto_init() }
@@ -4581,21 +4823,22 @@ func file_cards_v2_card_proto_init() {
 	file_cards_v2_common_proto_init()
 	file_cards_v2_topup_proto_init()
 	file_cards_v2_card_proto_msgTypes[0].OneofWrappers = []any{}
-	file_cards_v2_card_proto_msgTypes[4].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[1].OneofWrappers = []any{}
 	file_cards_v2_card_proto_msgTypes[5].OneofWrappers = []any{}
-	file_cards_v2_card_proto_msgTypes[13].OneofWrappers = []any{}
-	file_cards_v2_card_proto_msgTypes[25].OneofWrappers = []any{}
-	file_cards_v2_card_proto_msgTypes[32].OneofWrappers = []any{}
-	file_cards_v2_card_proto_msgTypes[40].OneofWrappers = []any{}
-	file_cards_v2_card_proto_msgTypes[43].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[6].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[14].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[26].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[33].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[41].OneofWrappers = []any{}
 	file_cards_v2_card_proto_msgTypes[44].OneofWrappers = []any{}
+	file_cards_v2_card_proto_msgTypes[45].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cards_v2_card_proto_rawDesc), len(file_cards_v2_card_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   48,
+			NumEnums:      5,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

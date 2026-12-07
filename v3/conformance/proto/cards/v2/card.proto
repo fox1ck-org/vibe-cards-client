@@ -395,6 +395,51 @@ message Card {
   // How many places the card stands in, all of them (places holds at most
   // three).
   int32 places_total = 35;
+  // The card's money as every screen tells it — the card's panel here and
+  // the Assistant in a browser profile alike. Computed by the server, once;
+  // a client shows it and never derives its own «left».
+  CardSummary summary = 36;
+}
+
+// CardSummaryKind says how a card's money is told.
+enum CardSummaryKind {
+  // Not known (a card being issued).
+  CARD_SUMMARY_KIND_UNSPECIFIED = 0;
+  // The issuer's limit caps the spend: today of the day's limit, the limit
+  // left, spent in all.
+  CARD_SUMMARY_KIND_LIMIT = 1;
+  // The card holds its own balance: what is on it, and the level the
+  // platform tops it up to.
+  CARD_SUMMARY_KIND_TOPUP = 2;
+}
+
+// CardSummary is a card's money, computed once on the server. Spend and limit
+// amounts are in the card's currency; a top-up card's balance and level are
+// in USD.
+message CardSummary {
+  CardSummaryKind kind = 1;
+  // completed + pending − refunded since local midnight in the
+  // organisation's report time zone (Card.spent_today).
+  Money spent_today = 2;
+  // The tightest daily_limit rule reaching the card; unset when none does.
+  optional Money daily_limit = 3;
+  // What the day's limit leaves today, never below zero; unset without a
+  // daily limit.
+  optional Money daily_left = 4;
+  // The issuer's limit for the card; unset when it has none.
+  optional Money limit_total = 5;
+  // What the issuer's limit leaves after everything spent, never below
+  // zero; unset without a limit.
+  optional Money limit_left = 6;
+  // Everything the card has spent (Card.spent_total).
+  Money spent_total = 7;
+  // TOP-UP only: what is on the card, as the issuer last said.
+  optional Money on_card_usd = 8;
+  // TOP-UP only: the level the platform tops the card up to.
+  optional Money topup_to_usd = 9;
+  // When the issuer gave the numbers this leans on: the balance on a top-up
+  // card, the last sync on a limit card. Unset: never read.
+  optional google.protobuf.Timestamp as_of = 10;
 }
 
 // CardNote is the one note of a card, seen by everybody who sees the card.
