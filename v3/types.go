@@ -217,9 +217,35 @@ type Card struct {
 	// How many places the card stands in, all of them (Places holds at most
 	// three).
 	PlacesTotal int32 `json:"placesTotal"`
+	// The card's money as every screen tells it, computed by the server
+	// once; nil from a server that does not send it. Show it, never derive
+	// a «left» of your own.
+	Summary *CardSummary `json:"summary"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// CardSummary is cards.v2.CardSummary: a card's money. Spend and limit
+// amounts are in the card's currency; a top-up card's balance and level are
+// in USD.
+type CardSummary struct {
+	Kind       CardSummaryKind `json:"kind"`
+	SpentToday Money           `json:"spentToday"`
+	// The day's limit and what it leaves today; nil without a daily limit.
+	DailyLimit *Money `json:"dailyLimit"`
+	DailyLeft  *Money `json:"dailyLeft"`
+	// The issuer's limit and what it leaves after everything spent; nil
+	// without a limit.
+	LimitTotal *Money `json:"limitTotal"`
+	LimitLeft  *Money `json:"limitLeft"`
+	SpentTotal Money  `json:"spentTotal"`
+	// TOP-UP only: what is on the card and the level it is topped up to.
+	OnCardUSD  *Money `json:"onCardUsd"`
+	TopUpToUSD *Money `json:"topupToUsd"`
+	// When the issuer gave the numbers: the balance on a top-up card, the
+	// last sync on a limit card. Nil: never read.
+	AsOf *time.Time `json:"asOf"`
 }
 
 // CardNote is the one note of a card («the BM is not created»), seen by

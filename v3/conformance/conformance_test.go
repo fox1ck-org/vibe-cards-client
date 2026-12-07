@@ -1059,3 +1059,40 @@ func TestNotePlacesAndLabelColours(t *testing.T) {
 		}
 	})
 }
+
+// TestCardSummary: the card's money as the server computed it decodes in both
+// codecs — a top-up card's balance and level in USD, the limits it has, its
+// as-of time — and a card the server sent no summary for reads nil.
+func TestCardSummary(t *testing.T) {
+	codecs(t, func(t *testing.T, numeric bool) {
+		f, client := newServer(t, numeric)
+		ctx := context.Background()
+		asOf := time.Date(2026, 12, 7, 13, 41, 0, 0, time.UTC)
+		usd := func(minor int64) *pb.Money { return &pb.Money{Minor: minor, Currency: "USD"} }
+		f.mu.Lock()
+		d, _ := f.find("d")
+		d.Summary = &pb.CardSummary{
+			Kind: pb.CardSummaryKind_CARD_SUMMARY_KIND_TOPUP, SpentToday: usd(4000), SpentTotal: usd(124000),
+			DailyLimit: usd(25000), DailyLeft: usd(21000), LimitTotal: usd(500000), LimitLeft: usd(376000),
+			OnCardUsd: usd(18200), TopupToUsd: usd(20000), AsOf: timestamppb.New(asOf),
+		}
+		f.mu.Unlock()
+
+		got, err := client.Get(ctx, "d")
+		if err != nil || got == nil || got.Summary == nil {
+			t.Fatalf("Get %+v %v", got, err)
+		}
+		s := got.Summary
+		if s.Kind != vibecards.CardSummaryTopUp || s.SpentToday != vibecards.USD(4000) || s.SpentTotal != vibecards.USD(124000) ||
+			s.DailyLimit == nil || *s.DailyLimit != vibecards.USD(25000) || s.DailyLeft == nil || *s.DailyLeft != vibecards.USD(21000) ||
+			s.LimitTotal == nil || *s.LimitTotal != vibecards.USD(500000) || s.LimitLeft == nil || *s.LimitLeft != vibecards.USD(376000) ||
+			s.OnCardUSD == nil || *s.OnCardUSD != vibecards.USD(18200) || s.TopUpToUSD == nil || *s.TopUpToUSD != vibecards.USD(20000) ||
+			s.AsOf == nil || !s.AsOf.Equal(asOf) {
+			t.Fatalf("summary %+v", s)
+		}
+		a, err := client.Get(ctx, "a")
+		if err != nil || a.Summary != nil {
+			t.Fatalf("a card with no summary %+v %v", a, err)
+		}
+	})
+}

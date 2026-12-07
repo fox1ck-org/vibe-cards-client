@@ -124,6 +124,32 @@ func (r *CardStatusReason) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// CardSummaryKind is cards.v2.CardSummaryKind: how a card's money is told.
+type CardSummaryKind int32
+
+const (
+	// CardSummaryKindUnspecified: not known (a card being issued).
+	CardSummaryKindUnspecified CardSummaryKind = 0
+	// CardSummaryLimit: the issuer's limit caps the spend — today of the
+	// day's limit, the limit left, spent in all.
+	CardSummaryLimit CardSummaryKind = 1
+	// CardSummaryTopUp: the card holds its own balance — what is on it and
+	// the level it is topped up to.
+	CardSummaryTopUp CardSummaryKind = 2
+)
+
+var cardSummaryKindNames = map[string]int32{
+	"CARD_SUMMARY_KIND_UNSPECIFIED": 0, "CARD_SUMMARY_KIND_LIMIT": 1, "CARD_SUMMARY_KIND_TOPUP": 2,
+}
+
+func (k CardSummaryKind) String() string               { return enumName(int32(k), cardSummaryKindNames) }
+func (k CardSummaryKind) MarshalJSON() ([]byte, error) { return encodeEnum(int32(k)) }
+func (k *CardSummaryKind) UnmarshalJSON(b []byte) error {
+	n, err := decodeEnum(b, cardSummaryKindNames)
+	*k = CardSummaryKind(n)
+	return err
+}
+
 // PrincipalKind is cards.v2.Principal.Kind.
 type PrincipalKind int32
 
